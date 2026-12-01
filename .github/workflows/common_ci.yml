@@ -282,7 +282,7 @@ jobs:
         OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
         SONAR_TOKEN: op://CI-CD/sonar/SONAR_TOKEN
     - name: SonarQube Scan
-      uses: SonarSource/sonarqube-scan-action@v8.5.0
+      uses: SonarSource/sonarqube-scan-action@v8.5.1
       with:
         args: >
           -Dsonar.organization=serverest
