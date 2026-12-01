@@ -72,7 +72,7 @@
   },
   "devDependencies": {
     "@apidevtools/swagger-parser": "^13.1.0",
-    "@codedependant/semantic-release-docker": "^5.1.1",
+    "@codedependant/semantic-release-docker": "^8.0.0",
     "@commitlint/cli": "^20.4.1",
     "@commitlint/config-conventional": "^20.4.1",
     "@faker-js/faker": "^10.2.0",
