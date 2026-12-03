@@ -209,7 +209,7 @@ A publicação de novas versões no [NPM](https://www.npmjs.com/package/serveres
 | @latest | trunk
 | @beta | beta
 
-Para ver todo o passo a passo da entrega contínua, como deploy em staging e produção, testes E2E em staging e produção e rollback automático se algum erro for detectado, acesse: https://github.com/ServeRest/ServeRest/actions/workflows/deploy-online-serverest.yml
+Para ver todo o passo a passo da entrega contínua, como deploy em staging e produção, testes E2E em staging e na revisão nova de produção e rollback automático se algum erro for detectado, acesse: https://github.com/ServeRest/ServeRest/actions/workflows/deploy-online-serverest.yml
 
 Para aprofundar sobre como é feita a publicação do _ServeRest_, leia o texto '[Entrega contínua no ServeRest](https://github.com/PauloGoncalvesBH/entrega-continua-no-serverest)'. _(desatualizado)_
 
@@ -217,25 +217,48 @@ Para aprofundar sobre como é feita a publicação do _ServeRest_, leia o texto 
 
 A revisão nova é testada na infraestrutura de produção antes de receber tráfego e fica sob vigia por 60 minutos depois de recebê-lo.
 
+Só um release estável da trunk chega à produção: o run precisa ser de uma tag `vX.Y.Z`, sem sufixo, cujo commit está na trunk. Um release beta, um `workflow_dispatch` de um ramo ou uma tag estável fora da trunk fazem só o staging; o job `check-production-release` deixa um aviso dizendo por quê. Para refazer à mão o deploy de produção de um release, dispare o workflow escolhendo a tag dele em "Use workflow from", e não a trunk.
+
+Antes do tráfego ela passa pela suíte E2E inteira, a mesma do staging (`make test-e2e-canary` com `SERVEREST_URL` na URL da tag), com a configuração do serviço de produção e o `ENVIRONMENT` serverest.dev. É só ali que o robots.txt que libera os buscadores, o sitemap e o canonical com https://serverest.dev são testados antes de alguém vê-los. O alvo recusa rodar sem `SERVEREST_URL`, para a suíte, que cria e apaga dados, nunca cair em serverest.dev por padrão.
+
+O E2E, no staging e na revisão nova, só passa com um mínimo de testes passando e nenhum falhando: uma suíte que roda poucos testes também sai com código 0. O mínimo (`E2E_MIN_PASSING` no workflow) é a contagem exata da suíte, para que um teste não suma sem ninguém ver: quem remove teste baixa o número de propósito, quem adiciona deve subir. Depois do E2E, a instância da revisão nova, que é a que recebe o tráfego, precisa guardar só a semente: `.github/scripts/conferir-semente.sh` compara `/usuarios`, `/produtos` e `/carrinhos`, documento a documento e campo a campo, com os arquivos de `src/data`. Um cadastro que a limpeza da suíte não apagou, ou um registro da semente alterado (a senha de fulano@qa.com, o estoque de um produto depois de uma compra), iria para a produção.
+
+Por fim, os logs da revisão desde a criação são lidos no Cloud Logging: uma linha de OOM (`Memory limit of`), uma resposta 5xx, ou uma leitura que falha, impede a promoção. A vigia conta os sinais só desde a promoção, então um OOM ou um 5xx durante o E2E ficaria de fora dela. Nenhum teste do E2E provoca 5xx de propósito (os que provocam usam stub e ficam fora do E2E com `@skipE2E`), então aqui um 5xx basta, enquanto a vigia tolera até 4 vindas do público.
+
+Depois da promoção não roda teste em serverest.dev: o E2E já passou na revisão nova. A conferência de roteamento só prova o que a URL da tag não prova, o domínio, o TLS e a troca de tráfego: espera `GET /version` responder a versão do release e lê `GET /usuarios` filtrado pelo `_id` do usuário da semente. Só leitura, sem gravar dado de teste na produção e sem baixar a lista inteira.
+
 Não é um canário por porcentagem de tráfego. Cada instância do Cloud Run tem o seu NeDB em memória: um `POST` numa revisão e o `GET` seguinte na outra responderiam 404, e a afinidade de sessão do Cloud Run usa cookie, que os clientes de API não enviam. Dividir por IP exigiria um Load Balancer, que custa mais do que o projeto economiza.
 
 ```
 deploy-online-serverest.yml
-  cancelamento da vigia anterior de produção, se ainda roda
+  conferência da tag: só vX.Y.Z com o commit na trunk segue para a produção
+  → cancelamento da vigia anterior de produção, se ainda roda
   → deploy sem tráfego, com a tag canario
-  → smoke test na URL da tag (falhou: issue, a produção não foi tocada)
+  → E2E completo na URL da tag, com o mínimo de testes (falhou: issue, a produção não foi tocada)
+  → conferência da semente na revisão nova (sobrou, faltou ou mudou dado: issue, a produção não foi tocada)
+  → conferência de OOM e 5xx nos logs da revisão nova (achou ou não leu: issue, a produção não foi tocada)
   → promoção da revisão nova para 100% do tráfego (falhou: rollback e issue)
-  → smoke test em https://serverest.dev (falhou: rollback e issue)
+  → conferência de roteamento em https://serverest.dev, só leitura (falhou: rollback e issue)
   → remoção da tag canario e disparo da vigia
+  → no fim, issue se o caminho de produção terminou mal sem a issue de outra etapa (deploy que falha ou é
+    cancelado, run cancelado depois da promoção, vigia que não foi disparada, rollback que falha, tag
+    production do Pact que não foi posta ou não voltou); se a issue da promoção já existe, vira comentário nela
 
 vigiar-producao.yml, à parte
   → um ciclo a cada 5 min por 60 min
   → rollback para a revisão anterior, só por sinal forte
+  → issue quando pede ação, termina sem veredito ou é cancelada (menos pelo deploy seguinte)
 ```
 
 A vigia lê no Cloud Logging os logs da revisão nova desde a promoção e consulta `GET https://serverest.dev/version`. O rollback acontece com 1 linha de OOM, com 5 ou mais respostas 5xx ou com 2 sondas seguidas sem a versão do release. Reinício de container, memória e latência não revertem; os monitores do Datadog avisam deles. Quando a vigia não consegue ler os logs, o veredito é inconclusivo: abre issue e a revisão nova continua com o tráfego. A cada ciclo a vigia confere se a revisão ainda serve 100%: se um deploy mais novo ou uma mudança à mão trocou a revisão, ela termina como substituida e não reverte nada. A revisão anterior é a que servia 100% antes do deploy; ela está escalada a zero, então a primeira requisição depois do rollback espera de 10 a 12 segundos.
 
-A vigia roda num workflow próprio, com um grupo de concorrência por serviço, e não prende a fila do deploy: o deploy demora o mesmo que antes. Cada deploy de produção começa cancelando a vigia que ainda roda, e espera ela terminar, para que um rollback antigo não troque o tráfego no meio do deploy novo; a vigia cancelada não reverte. O GitHub guarda só um run pendente por grupo de concorrência e cancela o pendente mais antigo; com a vigia dentro do deploy, um release beta poderia cancelar a promoção pendente de um release de trunk.
+Todo rollback que troca o tráfego, no deploy ou na vigia, também devolve a tag `production` do Pact Broker à versão da revisão anterior (`.github/scripts/reverter-tag-pact.sh`). A versão do provider no broker é o commit, e o commit de cada revisão sai da tag da imagem dela (`gcr.io/serverest/app:<commit>`). No deploy, esse job espera o que marca a tag na promoção, para não tirá-la antes de ela ser criada. Se a versão anterior não está no broker, a tag sai da revertida mesmo assim e o job falha dizendo o que não deu.
+
+Uma vigia cancelada antes do veredito, à mão ou por timeout, também abre issue: a revisão nova fica com o tráfego e sem vigia. O cancelamento que o deploy seguinte faz é o esperado e não abre issue, porque o deploy dispara uma vigia nova; a vigia reconhece esse caso por haver um run do deploy em andamento cujo job `deploy-production`, o que cancela a vigia, está rodando ou já passou. Um release beta, um dispatch de ramo ou um run ainda no staging não contam.
+
+A vigia roda num workflow próprio, com um grupo de concorrência por serviço, e não prende a fila do deploy nem atrasa a migração: ela começa depois da promoção. Cada deploy de produção começa cancelando a vigia que ainda roda, e espera até 5 min os jobs dela que mexem no tráfego (Watch e Rollback) terminarem, para que um rollback antigo não troque o tráfego no meio do deploy novo; a vigia cancelada não reverte. A issue da vigia cancelada não entra nessa espera. O GitHub guarda só um run pendente por grupo de concorrência e cancela o pendente mais antigo; com a vigia dentro do deploy, um release beta poderia cancelar a promoção pendente de um release de trunk.
+
+A promoção e o rollback do deploy conferem o tráfego antes de mexer nele, como a vigia: refazer os jobs de um run antigo ("Re-run failed jobs") não pode mandar o tráfego para uma revisão velha. A promoção só troca se a revisão com 100% ainda é a anterior lida pelo run (se já é a nova, não faz nada, e a vigia conta os sinais desde a criação da revisão nova; em qualquer outro estado, falha sem tocar no tráfego). Quando outra revisão tem 100%, o run é antigo: a issue diz que a produção não foi tocada, sem o comando de rollback. O rollback só troca se a revisão nova do run ainda tem tráfego; se não tem, termina como substituida, sem comentário na issue e sem mexer na tag do Pact.
 
 Efeito colateral do deploy sem tráfego: o serviço `app` deixa de seguir a última revisão. Uma revisão criada à mão ou por mudança de variável de ambiente no console não recebe tráfego sozinha; é preciso promovê-la com `update-traffic`.
 

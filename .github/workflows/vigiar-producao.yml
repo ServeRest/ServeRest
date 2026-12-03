@@ -2,7 +2,7 @@ name: Vigiar a revisão nova depois do deploy
 # O deploy acha a vigia do mesmo serviço por este prefixo para cancelá-la antes de começar.
 run-name: "Vigia de ${{ inputs.servico }}: ${{ inputs.revisao }}"
 
-# Disparado por deploy-online-serverest.yml depois da promoção e do smoke test em produção. Fica à parte
+# Disparado por deploy-online-serverest.yml depois da promoção e da conferência de roteamento. Fica à parte
 # para não prender a fila do deploy por 60 min. Só sinal forte reverte (.github/scripts/vigiar-revisao.sh),
 # e só se a revisão vigiada ainda serve 100% do tráfego: um deploy mais novo ou uma mudança à mão encerram
 # a vigia como substituida, sem rollback.
@@ -47,6 +47,8 @@ env:
 
 jobs:
   watch:
+    # O deploy, ao cancelar a vigia, espera os jobs cujo nome começa com "Watch " e "Rollback ": mudar os
+    # nomes aqui exige mudar lá (deploy-online-serverest.yml, passo que cancela a vigia).
     name: Watch ${{ inputs.revisao }} for ${{ inputs.minutos }} minutes
     runs-on: ubuntu-22.04
     timeout-minutes: 75
@@ -70,8 +72,8 @@ jobs:
       uses: google-github-actions/setup-gcloud@v3
     - name: Authentication on GCloud
       run: |
-        echo "$GCP_IAM_SERVICE_ACCOUNT_KEY" > gcloud-service-key.json
-        gcloud auth activate-service-account --key-file gcloud-service-key.json
+        echo "$GCP_IAM_SERVICE_ACCOUNT_KEY" > "$RUNNER_TEMP/gcloud-service-key.json"
+        gcloud auth activate-service-account --key-file "$RUNNER_TEMP/gcloud-service-key.json"
       env:
         GCP_IAM_SERVICE_ACCOUNT_KEY: ${{ env.GCP_IAM_SERVICE_ACCOUNT_KEY }}
     - run: gcloud config set project serverest
@@ -123,8 +125,8 @@ jobs:
       uses: google-github-actions/setup-gcloud@v3
     - name: Authentication on GCloud
       run: |
-        echo "$GCP_IAM_SERVICE_ACCOUNT_KEY" > gcloud-service-key.json
-        gcloud auth activate-service-account --key-file gcloud-service-key.json
+        echo "$GCP_IAM_SERVICE_ACCOUNT_KEY" > "$RUNNER_TEMP/gcloud-service-key.json"
+        gcloud auth activate-service-account --key-file "$RUNNER_TEMP/gcloud-service-key.json"
       env:
         GCP_IAM_SERVICE_ACCOUNT_KEY: ${{ env.GCP_IAM_SERVICE_ACCOUNT_KEY }}
     - run: gcloud config set project serverest
@@ -147,20 +149,105 @@ jobs:
         WATCHED: ${{ inputs.revisao }}
         PREVIOUS: ${{ inputs.anterior }}
 
-  open-issue:
-    name: Open issue when the watch asks for action
-    needs: [watch, rollback]
-    if: ${{ !cancelled() && needs.watch.result == 'failure' }}
+  contract-test-rollback:
+    name: Contract test - Rollback 'production' tag
+    # O mesmo do rollback em deploy-online-serverest.yml: a tag production do Pact volta para a versão da
+    # revisão anterior. Só no app, o único que recebe a tag, e só se o rollback trocou o tráfego.
+    needs: rollback
+    if: ${{ !cancelled() && inputs.servico == 'app' && needs.rollback.outputs.result == 'revertido' }}
 
     runs-on: ubuntu-22.04
 
     steps:
-    - name: Create issue
+    - name: Project checkout
+      uses: actions/checkout@v7
+    - name: Load secrets from 1password
+      uses: 1password/load-secrets-action@v5
+      with:
+        export-env: true
+        version: 2.18.0
+      env:
+        OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+        GCP_IAM_SERVICE_ACCOUNT_KEY: op://CI-CD/google-cloud/SERVICE_ACCOUNT_KEY
+        PACT_BROKER_TOKEN: op://CI-CD/pactflow/PACT_BROKER_TOKEN
+    - name: Set up Cloud SDK
+      uses: google-github-actions/setup-gcloud@v3
+    - name: Authentication on GCloud
       run: |
-        case "$VERDICT" in
-          reverter) TITLE="Vigia de $SERVICE reverteu $WATCHED" ;;
-          inconclusivo) TITLE="Vigia de $SERVICE inconclusiva para $WATCHED, sem rollback" ;;
-          *) TITLE="Vigia de $SERVICE terminou sem veredito para $WATCHED, sem rollback" ;;
+        echo "$GCP_IAM_SERVICE_ACCOUNT_KEY" > "$RUNNER_TEMP/gcloud-service-key.json"
+        gcloud auth activate-service-account --key-file "$RUNNER_TEMP/gcloud-service-key.json"
+      env:
+        GCP_IAM_SERVICE_ACCOUNT_KEY: ${{ env.GCP_IAM_SERVICE_ACCOUNT_KEY }}
+    - run: gcloud config set project serverest
+    - name: Move the 'production' tag back to the previous revision version
+      run: bash .github/scripts/reverter-tag-pact.sh
+      env:
+        PACT_BROKER_BASE_URL: https://paulogoncalves.pactflow.io
+        PACT_BROKER_TOKEN: ${{ env.PACT_BROKER_TOKEN }}
+        REGIAO: ${{ env.REGION }}
+        REVISAO_REVERTIDA: ${{ inputs.revisao }}
+        REVISAO_ANTERIOR: ${{ inputs.anterior }}
+
+  open-issue:
+    name: Open issue when the watch asks for action or ends without a verdict
+    # always(), e não !cancelled(): uma vigia cancelada antes do veredito deixa a revisão com o tráfego e sem
+    # vigia. O cancelamento que o deploy de produção faz é o esperado (ele dispara uma vigia nova): só esse não
+    # abre issue. O timeout do job também chega aqui como cancelled.
+    needs: [watch, rollback, contract-test-rollback]
+    if: ${{ always() && (needs.watch.result == 'failure' || needs.watch.result == 'cancelled') }}
+
+    runs-on: ubuntu-22.04
+
+    steps:
+    - name: Check for a production deploy that cancels watches, the expected cause of a cancelled watch
+      id: deploy
+      # Só conta o run do deploy que chegou ao job que cancela a vigia (deploy-production, que roda ou passou):
+      # um release beta, um dispatch de ramo ou um run ainda no staging não cancelam vigia nenhuma.
+      # always() também nos passos: num run cancelado, um passo sem ele não roda.
+      if: ${{ always() && needs.watch.result == 'cancelled' }}
+      run: |
+        IDS=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow deploy-online-serverest.yml --limit 20 \
+          --json databaseId,status --jq '.[] | select(.status != "completed") | .databaseId')
+        for ID in $IDS; do
+          if gh run view "$ID" --repo "$GITHUB_REPOSITORY" --json jobs | jq -e --arg job "$DEPLOY_JOB" \
+            'any(.jobs[]; .name == $job and (.status == "in_progress" or (.status == "completed" and .conclusion == "success")))' \
+            > /dev/null; then
+            echo "::notice::Vigia cancelada pelo deploy $ID, que dispara uma vigia nova; sem issue aqui"
+            echo "running=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+        done
+        echo "Nenhum deploy em andamento passou pelo cancelamento da vigia: a issue abre"
+      env:
+        GH_TOKEN: ${{ github.token }}
+        # O name: do job deploy-production em deploy-online-serverest.yml; mudar os dois juntos.
+        DEPLOY_JOB: Deploy on prod environment without traffic (serverest.dev)
+    - name: Create issue
+      if: ${{ always() && steps.deploy.outputs.running != 'true' }}
+      run: |
+        if [ "$WATCH_JOB" = cancelled ]; then
+          TITLE="Vigia de $SERVICE cancelada antes do veredito para $WATCHED, sem rollback"
+          REASON=${REASON:-a vigia foi cancelada ou estourou o tempo antes de decidir}
+        else
+          case "$VERDICT" in
+            reverter)
+              case "$ROLLBACK" in
+                revertido) TITLE="Vigia de $SERVICE reverteu $WATCHED" ;;
+                substituida) TITLE="Vigia de $SERVICE pediu rollback de $WATCHED, que já não servia 100%" ;;
+                *) TITLE="Vigia de $SERVICE pediu rollback de $WATCHED, e o rollback não foi feito" ;;
+              esac
+              ;;
+            inconclusivo) TITLE="Vigia de $SERVICE inconclusiva para $WATCHED, sem rollback" ;;
+            *) TITLE="Vigia de $SERVICE terminou sem veredito para $WATCHED, sem rollback" ;;
+          esac
+        fi
+        if [ -z "$ROLLBACK" ] && [ "$ROLLBACK_JOB" = failure ]; then
+          ROLLBACK='**falhou**, ver o job no run'
+        fi
+        case "$PACT" in
+          success) PACT_TAG='devolvida à versão da revisão anterior' ;;
+          failure) PACT_TAG='**não voltou**, ver o job no run' ;;
+          *) PACT_TAG='não mexida' ;;
         esac
         BODY=$(cat <<BODY
         _Issue gerada automaticamente_
@@ -169,6 +256,7 @@ jobs:
         |---|---|
         | **Veredito** | ${VERDICT:-sem veredito}: ${REASON:-o job da vigia falhou ou estourou o tempo} |
         | **Rollback** | ${ROLLBACK:-não feito} |
+        | **Tag production do Pact** | $PACT_TAG |
         | **Revisão vigiada** | \`$WATCHED\` |
         | **Revisão anterior** | \`$PREVIOUS\` |
         | **Versão** | \`$VERSION\` |
@@ -188,6 +276,9 @@ jobs:
         VERDICT: ${{ needs.watch.outputs.verdict }}
         REASON: ${{ needs.watch.outputs.reason }}
         ROLLBACK: ${{ needs.rollback.outputs.result }}
+        ROLLBACK_JOB: ${{ needs.rollback.result }}
+        WATCH_JOB: ${{ needs.watch.result }}
+        PACT: ${{ needs.contract-test-rollback.result }}
         SERVICE: ${{ inputs.servico }}
         WATCHED: ${{ inputs.revisao }}
         PREVIOUS: ${{ inputs.anterior }}

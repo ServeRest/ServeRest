@@ -17,6 +17,9 @@ env:
   SERVICE_PRODUCTION: app
   SERVICE_STAGING: app-staging
   URL_PRODUCTION: https://serverest.dev
+  # Testes passando, no mínimo, no E2E do staging e da revisão nova: a contagem exata da suíte, para que um teste
+  # não suma sem ninguém ver. Quem remove teste baixa este número de propósito; quem adiciona deve subir.
+  E2E_MIN_PASSING: 352
   # Datadog variables
   DD_SERVICE: serverest
   DD_SITE: datadoghq.eu
@@ -40,9 +43,11 @@ jobs:
     - name: Set up Cloud SDK
       uses: google-github-actions/setup-gcloud@v3
     - name: Authentication on GCloud
+      # A chave fica fora do checkout em todos os jobs: o builds submit abaixo envia o checkout ao Cloud Build, e
+      # o COPY . . do Dockerfile.gcloud a levaria para a imagem. O .gcloudignore e o .dockerignore também a barram.
       run: |
-        echo $GCP_IAM_SERVICE_ACCOUNT_KEY > gcloud-service-key.json
-        gcloud auth activate-service-account --key-file gcloud-service-key.json
+        echo "$GCP_IAM_SERVICE_ACCOUNT_KEY" > "$RUNNER_TEMP/gcloud-service-key.json"
+        gcloud auth activate-service-account --key-file "$RUNNER_TEMP/gcloud-service-key.json"
       env:
         GCP_IAM_SERVICE_ACCOUNT_KEY: ${{ env.GCP_IAM_SERVICE_ACCOUNT_KEY }}
     - run: gcloud config set project serverest
@@ -50,7 +55,7 @@ jobs:
       run: |
         gcloud builds submit . \
           --config=.github/cloudbuild.yaml \
-          --substitutions=COMMIT_SHA=${{ github.sha }},_VERSION=${{ github.ref_name }},_PROJECT_ID=$IMAGE_PROJECT_ID,_SERVICE_NAME=$IMAGE_SERVICE_NAME
+          --substitutions="COMMIT_SHA=${{ github.sha }},_VERSION=${{ github.ref_name }},_PROJECT_ID=$IMAGE_PROJECT_ID,_SERVICE_NAME=$IMAGE_SERVICE_NAME"
 
   deploy-staging:
     name: Deploy on staging environment (staging.serverest.dev)
@@ -73,8 +78,8 @@ jobs:
       uses: google-github-actions/setup-gcloud@v3
     - name: Authentication on GCloud
       run: |
-        echo $GCP_IAM_SERVICE_ACCOUNT_KEY > gcloud-service-key.json
-        gcloud auth activate-service-account --key-file gcloud-service-key.json
+        echo "$GCP_IAM_SERVICE_ACCOUNT_KEY" > "$RUNNER_TEMP/gcloud-service-key.json"
+        gcloud auth activate-service-account --key-file "$RUNNER_TEMP/gcloud-service-key.json"
       env:
         GCP_IAM_SERVICE_ACCOUNT_KEY: ${{ env.GCP_IAM_SERVICE_ACCOUNT_KEY }}
     - run: gcloud config set project serverest
@@ -117,7 +122,11 @@ jobs:
       uses: actions/checkout@v7
     - run: docker compose build test-e2e-staging
     - name: Run E2E test in staging environment
-      run: make test-e2e-staging
+      # O código de saída do compose não basta: uma suíte que roda poucos testes também sai com 0.
+      run: |
+        set -o pipefail
+        make test-e2e-staging 2>&1 | tee e2e.log
+        bash .github/scripts/conferir-testes-e2e.sh e2e.log "$E2E_MIN_PASSING"
 
   open-issue-staging:
     name: Open issue when staging test fail
@@ -148,14 +157,60 @@ jobs:
           | **Environment affected** 	| https://staging.serverest.dev/                                                	|
 
   # Produção \/
-  # A revisão nova sobe sem tráfego, com a tag canario, e passa pelo smoke na URL da tag. Só depois recebe o
-  # tráfego e passa pelo smoke em serverest.dev; a vigia de 60 min roda à parte, em vigiar-producao.yml.
+  # A revisão nova sobe sem tráfego, com a tag canario, passa pelo E2E completo na URL da tag, pela conferência
+  # da semente e pela conferência de OOM e 5xx nos logs dela. Só depois recebe o tráfego; a conferência de
+  # roteamento só prova que serverest.dev serve a revisão nova, e a vigia de 60 min roda à parte, em
+  # vigiar-producao.yml.
   # Não é um canário por porcentagem: cada instância tem o seu NeDB em memória, então um POST numa revisão
   # e o GET seguinte na outra dariam 404. O rollback volta para a revisão que servia 100% antes do deploy.
+  check-production-release:
+    name: Check that the ref is a stable release tag on trunk
+    # Só um release estável da trunk vai para a produção. O if barra o que não é tag vX.Y.Z sem sufixo: um release
+    # beta (vX.Y.Z-beta.N) e um workflow_dispatch de um ramo qualquer, que antes iam para a produção desde que o
+    # nome não tivesse beta. O git barra a tag estável cujo commit não está na trunk. Em ambos os casos a
+    # produção fica de fora e o staging segue como antes.
+    if: ${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-') }}
+
+    runs-on: ubuntu-22.04
+
+    outputs:
+      allowed: ${{ steps.check.outputs.allowed }}
+
+    steps:
+    - name: Project checkout
+      # Com fetch-depth 0 o checkout busca +refs/heads/*:refs/remotes/origin/*, então origin/trunk já existe.
+      uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+    - name: Check the tag name and that its commit is on trunk
+      id: check
+      run: |
+        # O if do job já exige refs/tags/v sem hífen; aqui falta o formato vX.Y.Z.
+        TAG=${GITHUB_REF#refs/tags/}
+        if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::warning::$GITHUB_REF não é uma tag de release estável (vX.Y.Z); produção fora deste run"
+          echo "allowed=false" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        # O merge-base sai com 1 quando o commit não está na trunk e com outro código quando o git falha: só o 1
+        # tira a produção do run; uma falha do git falha o job, e a issue do fim do workflow avisa.
+        if git merge-base --is-ancestor "$GITHUB_SHA" origin/trunk; then
+          echo "Tag $TAG no commit $GITHUB_SHA, contido na trunk"
+          echo "allowed=true" >> "$GITHUB_OUTPUT"
+        else
+          CODE=$?
+          if [ "$CODE" -ne 1 ]; then
+            echo "::error::git merge-base saiu com $CODE ao conferir $GITHUB_SHA na trunk"
+            exit 1
+          fi
+          echo "::warning::O commit $GITHUB_SHA da tag $TAG não está na trunk; produção fora deste run"
+          echo "allowed=false" >> "$GITHUB_OUTPUT"
+        fi
+
   deploy-production:
     name: Deploy on prod environment without traffic (serverest.dev)
-    needs: test-e2e-staging
-    if: "!contains(github.ref, 'beta')"
+    needs: [test-e2e-staging, check-production-release]
+    if: ${{ needs.check-production-release.outputs.allowed == 'true' }}
 
     runs-on: ubuntu-22.04
     environment: production
@@ -174,12 +229,14 @@ jobs:
       uses: actions/checkout@v7
     - name: Read the release version from package.json
       id: version
-      # Do commit do deploy, e não do nome da tag: um workflow_dispatch manual na trunk também tem a versão certa.
+      # Do commit do deploy, e não do nome da tag.
       run: echo "version=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
     - name: Cancel the running watch of this service
       # Uma vigia antiga ainda rodando poderia reverter para a revisão anterior dela no meio deste deploy, ou
       # depois de ele ler a revisão que serve 100%. A vigia cancelada não reverte, e o deploy só segue
-      # quando ela terminou.
+      # quando os jobs que mexem no tráfego (Watch e Rollback) terminaram, ou o run inteiro, se ele nem
+      # começou. Não espera o run inteiro: a issue da vigia cancelada roda com always() e pode esperar runner.
+      # O nome deste job é o que a vigia procura para saber que foi cancelada por um deploy (vigiar-producao.yml).
       run: |
         RUNS=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow vigiar-producao.yml --limit 20 \
           --json databaseId,status,displayTitle \
@@ -193,14 +250,22 @@ jobs:
           gh run cancel "$RUN" --repo "$GITHUB_REPOSITORY" || true
         done
         for RUN in $RUNS; do
+          PARADA=false
           for _ in $(seq 1 30); do
-            [ "$(gh run view "$RUN" --repo "$GITHUB_REPOSITORY" --json status --jq .status)" = completed ] && break
+            # "<status do run> <jobs Watch> <jobs Watch ou Rollback ainda não terminados>"
+            ESTADO=$(gh run view "$RUN" --repo "$GITHUB_REPOSITORY" --json status,jobs --jq '"\(.status) \(
+              [.jobs[] | select(.name | startswith("Watch "))] | length) \(
+              [.jobs[] | select((.name | startswith("Watch ") or startswith("Rollback ")) and .status != "completed")] | length)"')
+            read -r STATUS WATCH_JOBS ATIVOS <<< "$ESTADO"
+            if [ "$STATUS" = completed ] || { [ "$WATCH_JOBS" -gt 0 ] && [ "$ATIVOS" -eq 0 ]; }; then
+              PARADA=true
+              break
+            fi
             sleep 10
           done
-          CONCLUSION=$(gh run view "$RUN" --repo "$GITHUB_REPOSITORY" --json status,conclusion --jq '"\(.status) \(.conclusion)"')
-          echo "Vigia $RUN: $CONCLUSION"
-          if [ "${CONCLUSION%% *}" != completed ]; then
-            echo "::error::A vigia $RUN não terminou em 5 min; deploy abortado"
+          echo "Vigia $RUN: run $STATUS, $WATCH_JOBS job(s) Watch, $ATIVOS job(s) Watch ou Rollback rodando"
+          if [ "$PARADA" != true ]; then
+            echo "::error::Os jobs da vigia $RUN não pararam em 5 min; deploy abortado"
             exit 1
           fi
         done
@@ -219,8 +284,8 @@ jobs:
       uses: google-github-actions/setup-gcloud@v3
     - name: Authentication on GCloud
       run: |
-        echo "$GCP_IAM_SERVICE_ACCOUNT_KEY" > gcloud-service-key.json
-        gcloud auth activate-service-account --key-file gcloud-service-key.json
+        echo "$GCP_IAM_SERVICE_ACCOUNT_KEY" > "$RUNNER_TEMP/gcloud-service-key.json"
+        gcloud auth activate-service-account --key-file "$RUNNER_TEMP/gcloud-service-key.json"
       env:
         GCP_IAM_SERVICE_ACCOUNT_KEY: ${{ env.GCP_IAM_SERVICE_ACCOUNT_KEY }}
     - run: gcloud config set project serverest
@@ -276,64 +341,67 @@ jobs:
       env:
         PREVIOUS: ${{ steps.previous.outputs.revision }}
 
-  test-e2e-smoke-canary:
-    name: Smoke test on the new revision, before it gets traffic
+  test-e2e-canary:
+    name: E2E test on the new revision, before it gets traffic
     needs: deploy-production
 
     runs-on: ubuntu-22.04
 
+    outputs:
+      finished-at: ${{ steps.seed.outputs.finished-at }}
+      # O resultado de cada conferência, para a issue dizer qual falhou.
+      e2e: ${{ steps.e2e.outcome }}
+      seed: ${{ steps.seed.outcome }}
+
     steps:
     - name: Project checkout
       uses: actions/checkout@v7
-    - run: docker compose build test-e2e-smoke-production
+    - run: docker compose build test-e2e-canary
     - name: Wait for the new revision on the canary tag URL
       run: bash .github/scripts/esperar-versao.sh "$SERVEREST_URL" "$VERSION"
       env:
         SERVEREST_URL: ${{ needs.deploy-production.outputs.canary-url }}
         VERSION: ${{ needs.deploy-production.outputs.version }}
-    - name: Run smoke test on the canary tag URL
-      # Os dados que o smoke deixa ficam na instância que vira produção, como no smoke de serverest.dev.
+    - name: Run E2E test on the canary tag URL
+      id: e2e
+      # A suíte inteira, a mesma do staging, mas com a configuração do serviço de produção e o ENVIRONMENT
+      # serverest.dev: robots, sitemap e canonical só têm a forma de produção aqui. A limpeza do fim apaga o
+      # que a suíte cadastrou; o passo seguinte confere que nada sobrou.
       run: |
         set -o pipefail
-        make test-e2e-smoke-production 2>&1 | tee smoke.log
-        grep -Eq ' [1-9][0-9]* passing' smoke.log || { echo "::error::Nenhum teste passou"; exit 1; }
-        if grep -Eq ' [1-9][0-9]* failing' smoke.log; then echo "::error::Há teste falhando"; exit 1; fi
+        make test-e2e-canary 2>&1 | tee e2e.log
+        bash .github/scripts/conferir-testes-e2e.sh e2e.log "$E2E_MIN_PASSING"
+      env:
+        SERVEREST_URL: ${{ needs.deploy-production.outputs.canary-url }}
+    - name: Check that the new revision holds only the seed data
+      id: seed
+      # A instância que passou pelo E2E é a que recebe o tráfego: um cadastro que a limpeza não apagou, ou um
+      # registro da semente que um teste apagou ou alterou, iria para a produção. Fica neste job porque ele tem o
+      # checkout com src/data, de onde sai a semente esperada. Roda também depois de um E2E que falhou, para a
+      # issue dizer se sobrou dado. É a última requisição à revisão: a espera dos logs conta a partir daqui.
+      if: ${{ !cancelled() && steps.e2e.outcome != 'skipped' }}
+      run: |
+        bash .github/scripts/conferir-semente.sh "$SERVEREST_URL"
+        echo "finished-at=$(date -u +%s)" >> "$GITHUB_OUTPUT"
       env:
         SERVEREST_URL: ${{ needs.deploy-production.outputs.canary-url }}
 
-  open-issue-canary:
-    name: Open issue when the smoke test on the new revision fails
-    needs: [deploy-production, test-e2e-smoke-canary]
-    if: ${{ failure() && needs.test-e2e-smoke-canary.result == 'failure' }}
+  check-logs-canary:
+    name: Check the new revision logs for OOM and 5xx, before it gets traffic
+    # A vigia só conta os sinais desde a promoção: um OOM ou um 5xx durante o E2E ficaria de fora dela. Uma
+    # linha de OOM basta para não promover, o mesmo critério que reverte na vigia
+    # (.github/scripts/vigiar-revisao.sh). Uma resposta 5xx também basta, enquanto a vigia tolera até 4 vindas
+    # do público: nenhum teste do E2E provoca 5xx de propósito (os que provocam usam stub e são @skipE2E),
+    # então aqui um 5xx é defeito. Sem conseguir ler os logs também não promove: aqui não promover é seguro,
+    # a produção segue na anterior.
+    needs: [deploy-production, test-e2e-canary]
 
     runs-on: ubuntu-22.04
-
-    steps:
-    - name: Create issue
-      run: gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY" --assignee PauloGoncalvesBH --label bug
-      env:
-        GH_TOKEN: ${{ github.token }}
-        TITLE: "Smoke test na revisão nova falhou: produção não foi tocada"
-        BODY: |
-          _Issue gerada automaticamente_
-
-          O smoke test na revisão nova `${{ needs.deploy-production.outputs.new-revision }}` falhou antes de ela receber tráfego. A produção não foi tocada: o tráfego continua na revisão `${{ needs.deploy-production.outputs.previous-revision }}`.
-
-          | | Detalhe |
-          |---|---|
-          | **Run** | https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }} |
-          | **Codebase** | https://github.com/${{ github.repository }}/tree/${{ github.sha }} |
-          | **Tag** | `${{ github.ref }}` |
-
-  promote-production:
-    name: Promote the new revision to 100% of production traffic
-    needs: [deploy-production, test-e2e-smoke-canary]
-
-    runs-on: ubuntu-22.04
-    environment: production
 
     outputs:
-      promoted-at: ${{ steps.promote.outputs.promoted-at }}
+      # O resultado de cada conferência, para a issue dizer qual falhou.
+      oom: ${{ steps.oom.outcome }}
+      errors-5xx: ${{ steps.errors-5xx.outcome }}
 
     steps:
     - name: Load secrets from 1password
@@ -348,15 +416,196 @@ jobs:
       uses: google-github-actions/setup-gcloud@v3
     - name: Authentication on GCloud
       run: |
-        echo "$GCP_IAM_SERVICE_ACCOUNT_KEY" > gcloud-service-key.json
-        gcloud auth activate-service-account --key-file gcloud-service-key.json
+        echo "$GCP_IAM_SERVICE_ACCOUNT_KEY" > "$RUNNER_TEMP/gcloud-service-key.json"
+        gcloud auth activate-service-account --key-file "$RUNNER_TEMP/gcloud-service-key.json"
       env:
         GCP_IAM_SERVICE_ACCOUNT_KEY: ${{ env.GCP_IAM_SERVICE_ACCOUNT_KEY }}
     - run: gcloud config set project serverest
-    - name: Update production traffic to the new revision
-      id: promote
-      # A vigia conta os sinais a partir daqui; a hora sai antes da troca para não perder o começo.
+    - name: Wait for the logs and read the new revision creation
+      id: creation
+      # Os logs chegam cerca de 40 s depois do evento: espera 90 s desde a última requisição à revisão, como
+      # o último ciclo da vigia.
       run: |
+        ESPERA=$((FINISHED_AT + 90 - $(date -u +%s)))
+        if [ "$ESPERA" -gt 0 ]; then sleep "$ESPERA"; fi
+        CRIADA=$(gcloud run revisions describe "$NEW" --region "$REGION" --format 'value(metadata.creationTimestamp)')
+        if [ -z "$CRIADA" ]; then
+          echo "::error::Não foi possível ler a criação da revisão $NEW; promoção abortada"
+          exit 1
+        fi
+        echo "created-at=$CRIADA" >> "$GITHUB_OUTPUT"
+      env:
+        NEW: ${{ needs.deploy-production.outputs.new-revision }}
+        FINISHED_AT: ${{ needs.test-e2e-canary.outputs.finished-at }}
+    - name: Look for "Memory limit of" in the new revision logs since its creation
+      id: oom
+      run: |
+        FILTRO="resource.type=\"cloud_run_revision\" resource.labels.service_name=\"$SERVICE_PRODUCTION\""
+        FILTRO="$FILTRO resource.labels.revision_name=\"$NEW\" timestamp>=\"$CRIADA\" textPayload:\"Memory limit of\""
+        if ! OOM=$(gcloud logging read "$FILTRO" --project "$IMAGE_PROJECT_ID" --limit 1 --format 'value(timestamp)'); then
+          echo "::error::A leitura dos logs de OOM da revisão $NEW falhou; promoção abortada"
+          exit 1
+        fi
+        if [ -n "$OOM" ]; then
+          echo "::error::Linha de OOM (Memory limit of) na revisão $NEW em $OOM; promoção abortada"
+          exit 1
+        fi
+        echo "Nenhuma linha de OOM na revisão $NEW desde $CRIADA"
+      env:
+        NEW: ${{ needs.deploy-production.outputs.new-revision }}
+        CRIADA: ${{ steps.creation.outputs.created-at }}
+    - name: Look for responses with status 500 or above in the new revision logs since its creation
+      id: errors-5xx
+      # Roda mesmo depois de um OOM, para a issue dizer se também houve 5xx. O filtro é o da vigia.
+      if: ${{ !cancelled() && steps.creation.outcome == 'success' }}
+      run: |
+        FILTRO="resource.type=\"cloud_run_revision\" resource.labels.service_name=\"$SERVICE_PRODUCTION\""
+        FILTRO="$FILTRO resource.labels.revision_name=\"$NEW\" timestamp>=\"$CRIADA\""
+        FILTRO="$FILTRO log_name=\"projects/$IMAGE_PROJECT_ID/logs/run.googleapis.com%2Frequests\" httpRequest.status>=500"
+        if ! ERROS=$(gcloud logging read "$FILTRO" --project "$IMAGE_PROJECT_ID" --limit 20 \
+          --format 'value(timestamp,httpRequest.status,httpRequest.requestMethod,httpRequest.requestUrl)'); then
+          echo "::error::A leitura dos logs de 5xx da revisão $NEW falhou; promoção abortada"
+          exit 1
+        fi
+        if [ -n "$ERROS" ]; then
+          echo "$ERROS"
+          echo "::error::$(printf '%s\n' "$ERROS" | grep -c .) resposta(s) 5xx na revisão $NEW (até 20 listadas); promoção abortada"
+          exit 1
+        fi
+        echo "Nenhuma resposta 5xx na revisão $NEW desde $CRIADA"
+      env:
+        NEW: ${{ needs.deploy-production.outputs.new-revision }}
+        CRIADA: ${{ steps.creation.outputs.created-at }}
+
+  open-issue-canary:
+    name: Open issue when a check on the new revision fails
+    needs: [deploy-production, test-e2e-canary, check-logs-canary]
+    if: ${{ failure() && (needs.test-e2e-canary.result == 'failure' || needs.check-logs-canary.result == 'failure') }}
+
+    runs-on: ubuntu-22.04
+
+    steps:
+    - name: Create issue
+      # Cada conferência entra na issue com o seu resultado. Um job que falha antes das conferências (o build
+      # da imagem de teste, a espera da versão, a autenticação no GCloud) deixa as dele sem resultado.
+      run: |
+        resultado () {
+          case "$1" in
+            success) echo passou ;;
+            failure) echo '**falhou**' ;;
+            *) echo 'não rodou' ;;
+          esac
+        }
+        FALHAS=()
+        [ "$E2E" = failure ] && FALHAS+=('o teste E2E')
+        [ "$SEED" = failure ] && FALHAS+=('a conferência da semente')
+        [ "$OOM" = failure ] && FALHAS+=('a conferência de OOM nos logs')
+        [ "$ERRORS_5XX" = failure ] && FALHAS+=('a conferência de 5xx nos logs')
+        if [ "${#FALHAS[@]}" -eq 0 ]; then
+          [ "$E2E_JOB" = failure ] && FALHAS+=('o job do E2E antes do teste')
+          [ "$LOGS_JOB" = failure ] && FALHAS+=('a leitura dos logs')
+        fi
+        LISTA=$(printf '%s, ' "${FALHAS[@]}")
+        LISTA=${LISTA%, }
+        LISTA=${LISTA:-uma conferência}
+        TITLE="Revisão nova reprovada antes do tráfego, produção não foi tocada"
+        BODY=$(cat <<EOF
+        _Issue gerada automaticamente_
+
+        Falhou $LISTA na revisão nova \`$NEW\`, antes de ela receber tráfego. A produção não foi tocada: o tráfego continua na revisão \`$PREVIOUS\`.
+
+        | Conferência | Resultado |
+        |---|---|
+        | E2E completo na URL da tag, com $E2E_MIN_PASSING testes passando no mínimo | $(resultado "$E2E") |
+        | Só a semente na instância depois do E2E | $(resultado "$SEED") |
+        | Nenhuma linha de OOM nos logs da revisão | $(resultado "$OOM") |
+        | Nenhuma resposta 5xx nos logs da revisão | $(resultado "$ERRORS_5XX") |
+
+        | | Detalhe |
+        |---|---|
+        | **Run** | $RUN_URL |
+        | **Codebase** | $CODEBASE_URL |
+        | **Tag** | \`$GITHUB_REF\` |
+        EOF
+        )
+        gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY" --assignee PauloGoncalvesBH --label bug
+      env:
+        GH_TOKEN: ${{ github.token }}
+        NEW: ${{ needs.deploy-production.outputs.new-revision }}
+        PREVIOUS: ${{ needs.deploy-production.outputs.previous-revision }}
+        E2E_JOB: ${{ needs.test-e2e-canary.result }}
+        LOGS_JOB: ${{ needs.check-logs-canary.result }}
+        E2E: ${{ needs.test-e2e-canary.outputs.e2e }}
+        SEED: ${{ needs.test-e2e-canary.outputs.seed }}
+        OOM: ${{ needs.check-logs-canary.outputs.oom }}
+        ERRORS_5XX: ${{ needs.check-logs-canary.outputs.errors-5xx }}
+        RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        CODEBASE_URL: https://github.com/${{ github.repository }}/tree/${{ github.sha }}
+
+  promote-production:
+    name: Promote the new revision to 100% of production traffic
+    needs: [deploy-production, test-e2e-canary, check-logs-canary]
+
+    runs-on: ubuntu-22.04
+    environment: production
+
+    outputs:
+      promoted-at: ${{ steps.promote.outputs.promoted-at }}
+      # stale quando outra revisão, nem a anterior nem a nova deste run, tem 100%: run antigo, produção intocada.
+      state: ${{ steps.promote.outputs.state }}
+      serving: ${{ steps.promote.outputs.serving }}
+
+    steps:
+    - name: Load secrets from 1password
+      uses: 1password/load-secrets-action@v5
+      with:
+        export-env: true
+        version: 2.18.0
+      env:
+        OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+        GCP_IAM_SERVICE_ACCOUNT_KEY: op://CI-CD/google-cloud/SERVICE_ACCOUNT_KEY
+    - name: Set up Cloud SDK
+      uses: google-github-actions/setup-gcloud@v3
+    - name: Authentication on GCloud
+      run: |
+        echo "$GCP_IAM_SERVICE_ACCOUNT_KEY" > "$RUNNER_TEMP/gcloud-service-key.json"
+        gcloud auth activate-service-account --key-file "$RUNNER_TEMP/gcloud-service-key.json"
+      env:
+        GCP_IAM_SERVICE_ACCOUNT_KEY: ${{ env.GCP_IAM_SERVICE_ACCOUNT_KEY }}
+    - run: gcloud config set project serverest
+    - name: Update production traffic to the new revision, if the previous one still serves 100%
+      id: promote
+      # Um re-run de um run antigo mandaria 100% para uma revisão velha: a troca só acontece se a revisão com
+      # 100% ainda é a anterior lida por este run. Se já é a nova, não há o que trocar. Qualquer outro estado
+      # (outra revisão, tráfego dividido, leitura que falha) falha o job sem tocar no tráfego.
+      # A vigia conta os sinais a partir de promoted-at; a hora sai antes da troca para não perder o começo.
+      run: |
+        SERVING=$(gcloud run services describe "$SERVICE_PRODUCTION" --region "$REGION" --format=json \
+          | jq -r '[.status.traffic[] | select(.percent == 100) | .revisionName] | if length == 1 then .[0] else "" end')
+        if [ "$SERVING" = "$NEW" ]; then
+          # A nova já tem o tráfego desde uma promoção anterior, de hora desconhecida: a vigia conta desde a
+          # criação dela, que é mais cedo. Contar a mais não reverte à toa, porque antes da promoção o
+          # check-logs-canary já exigiu zero OOM e zero 5xx desde a criação. Sem ler a criação, fica a hora
+          # atual com um aviso: falhar aqui faria o rollback tirar o tráfego de uma revisão que o tem.
+          CRIADA=$(gcloud run revisions describe "$NEW" --region "$REGION" --format 'value(metadata.creationTimestamp)') || CRIADA=''
+          if [ -z "$CRIADA" ]; then
+            echo "::warning::Não foi possível ler a criação de $NEW; a vigia conta desde agora"
+            CRIADA=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          fi
+          echo "promoted-at=$CRIADA" >> "$GITHUB_OUTPUT"
+          echo "::notice::$NEW já serve 100%; nada a promover, vigia desde $CRIADA"
+          exit 0
+        fi
+        if [ "$SERVING" != "$PREVIOUS" ]; then
+          echo "::error::A revisão com 100% é '$SERVING', não a anterior $PREVIOUS deste run; promoção não feita"
+          # Outra revisão com 100% quer dizer run antigo. Tráfego dividido não: pode ser uma tentativa anterior
+          # deste run, e aí o rollback volta para a anterior e a issue é a de sempre.
+          if [ -n "$SERVING" ]; then
+            echo "state=stale" >> "$GITHUB_OUTPUT"
+            echo "serving=$SERVING" >> "$GITHUB_OUTPUT"
+          fi
+          exit 1
+        fi
         echo "promoted-at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
         gcloud run \
           services update-traffic "$SERVICE_PRODUCTION" \
@@ -364,9 +613,13 @@ jobs:
           --to-revisions "$NEW=100"
       env:
         NEW: ${{ needs.deploy-production.outputs.new-revision }}
+        PREVIOUS: ${{ needs.deploy-production.outputs.previous-revision }}
 
-  test-e2e-smoke-production:
-    name: Smoke test in production environment
+  check-routing-production:
+    name: Check that serverest.dev serves the new revision
+    # O E2E completo já rodou na revisão nova pela URL da tag. Aqui só falta provar o que a URL da tag não prova: o
+    # domínio, o TLS e a troca de tráfego. Só leitura, para não gravar dado de teste na produção; a lista vem
+    # filtrada pelo _id do usuário da semente, que responde 200 mesmo sem ele, para não baixar a lista inteira.
     needs: [deploy-production, promote-production]
 
     runs-on: ubuntu-22.04
@@ -374,27 +627,21 @@ jobs:
     steps:
     - name: Project checkout
       uses: actions/checkout@v7
-    - run: docker compose build test-e2e-smoke-production
     - name: Wait for the new revision on the public URL
-      run: bash .github/scripts/esperar-versao.sh "$SERVEREST_URL" "$VERSION"
+      run: bash .github/scripts/esperar-versao.sh "$URL_PRODUCTION" "$VERSION"
       env:
-        SERVEREST_URL: ${{ env.URL_PRODUCTION }}
         VERSION: ${{ needs.deploy-production.outputs.version }}
-    - name: Run smoke test in production environment
+    - name: Read a list through the public URL
       run: |
-        set -o pipefail
-        make test-e2e-smoke-production 2>&1 | tee smoke.log
-        grep -Eq ' [1-9][0-9]* passing' smoke.log || { echo "::error::Nenhum teste passou"; exit 1; }
-        if grep -Eq ' [1-9][0-9]* failing' smoke.log; then echo "::error::Há teste falhando"; exit 1; fi
-      env:
-        SERVEREST_URL: ${{ env.URL_PRODUCTION }}
+        curl --fail --silent --show-error --max-time 20 --retry 2 --retry-delay 5 --retry-all-errors \
+          -o /dev/null -w 'GET /usuarios: %{http_code}\n' "$URL_PRODUCTION/usuarios?_id=0uxuPY0cbmQhpEz1"
 
   start-watch-production:
     name: Start the 60-minute watch of the new revision
     # A vigia roda em outro workflow, com o seu grupo de concorrência: aqui ela prenderia a fila do deploy por
     # 60 min, e o GitHub guarda só um run pendente por grupo, então um release beta cancelaria a promoção
     # pendente de um release de trunk. Se o disparo falhar, a revisão nova fica sem vigia: o job falha à vista.
-    needs: [deploy-production, promote-production, test-e2e-smoke-production]
+    needs: [deploy-production, promote-production, check-routing-production]
 
     runs-on: ubuntu-22.04
     permissions:
@@ -414,9 +661,9 @@ jobs:
         PROMOTED_AT: ${{ needs.promote-production.outputs.promoted-at }}
 
   open-issue-production:
-    name: Open issue when the promotion or the production smoke test fail
-    needs: [deploy-production, promote-production, test-e2e-smoke-production]
-    if: ${{ failure() && (needs.promote-production.result == 'failure' || needs.test-e2e-smoke-production.result == 'failure') }}
+    name: Open issue when the promotion or the production routing check fail
+    needs: [deploy-production, promote-production, check-routing-production]
+    if: ${{ failure() && (needs.promote-production.result == 'failure' || needs.check-routing-production.result == 'failure') }}
 
     runs-on: ubuntu-22.04
 
@@ -427,8 +674,14 @@ jobs:
     - name: Create issue
       id: create-issue-action
       # O rollback não depende desta issue: uma falha aqui não pode deixar a produção na versão quebrada.
+      # Uma promoção stale (run antigo) não tocou na produção: a issue diz isso, sem "Deploy reverted" e sem o
+      # comando de rollback, que mandaria o tráfego para a revisão velha deste run.
       continue-on-error: true
       run: |
+        if [ "$PROMOTE_STATE" = stale ]; then
+          TITLE=$STALE_TITLE
+          BODY=$STALE_BODY
+        fi
         url=$(gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY" --assignee PauloGoncalvesBH --label bug)
         number="${url##*/}"
         if [[ "$number" =~ ^[0-9]+$ ]]; then
@@ -436,11 +689,11 @@ jobs:
         fi
       env:
         GH_TOKEN: ${{ github.token }}
-        TITLE: ${{ needs.promote-production.result == 'failure' && 'Production promotion failed. Deploy reverted' || 'Production tests failed. Deploy reverted' }}
+        TITLE: ${{ needs.promote-production.result == 'failure' && 'Production promotion failed. Deploy reverted' || 'Production routing check failed. Deploy reverted' }}
         BODY: |
           _This is an automatically generated issue_
 
-          The attempt to deploy the `${{ github.ref }}` tag failed. ${{ needs.promote-production.result == 'failure' && 'The traffic update to the new revision failed, so traffic goes back to the previous revision.' || 'Production tests failed after the new revision was promoted.' }}
+          The attempt to deploy the `${{ github.ref }}` tag failed. ${{ needs.promote-production.result == 'failure' && 'The traffic update to the new revision failed, so traffic goes back to the previous revision.' || 'After the promotion, serverest.dev did not answer with the new version or did not serve the API, so traffic goes back to the previous revision.' }}
 
           ## Context
 
@@ -455,20 +708,39 @@ jobs:
           | **New revision**         | `${{ needs.deploy-production.outputs.new-revision }}`                         	|
 
           Manual rollback: `gcloud run services update-traffic ${{ env.SERVICE_PRODUCTION }} --region ${{ env.REGION }} --to-revisions ${{ needs.deploy-production.outputs.previous-revision }}=100`
+        PROMOTE_STATE: ${{ needs.promote-production.outputs.state }}
+        STALE_TITLE: Stale production promotion skipped. Production unchanged
+        STALE_BODY: |
+          _This is an automatically generated issue_
+
+          This run of the `${{ github.ref }}` tag is stale, probably a re-run of an old run. When it tried to promote its new revision, 100% of production traffic was on `${{ needs.promote-production.outputs.serving }}`, not on this run's previous revision. Nothing was changed in production, and no rollback is needed.
+
+          ## Context
+
+          | | Detail |
+          |---|---|
+          | **Run** | https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }} |
+          | **Tag** | `${{ github.ref }}` |
+          | **Serving 100%** | `${{ needs.promote-production.outputs.serving }}` |
+          | **This run's previous revision** | `${{ needs.deploy-production.outputs.previous-revision }}` |
+          | **This run's new revision** | `${{ needs.deploy-production.outputs.new-revision }}` |
 
 # Rollback jobs \/
 
   rollback-production:
     name: Rollback production environment (serverest.dev)
-    # Quem dispara é a promoção ou o smoke test que falhou, não a issue: open-issue-production está aqui só
-    # para ler o número da issue, e o resultado dele não importa. Uma promoção que falha pode ter deixado o
-    # tráfego pela metade; voltar para a anterior é seguro mesmo se ele nem saiu dela. O rollback da vigia
-    # fica em vigiar-producao.yml.
-    needs: [deploy-production, promote-production, test-e2e-smoke-production, open-issue-production]
-    if: ${{ always() && (needs.promote-production.result == 'failure' || needs.test-e2e-smoke-production.result == 'failure') }}
+    # Quem dispara é a promoção ou a conferência de roteamento que falhou, não a issue: open-issue-production
+    # está aqui só para ler o número da issue, e o resultado dele não importa. Uma promoção que falha pode ter
+    # deixado o tráfego pela metade; voltar para a anterior é seguro mesmo se ele nem saiu dela. O rollback da
+    # vigia fica em vigiar-producao.yml.
+    needs: [deploy-production, promote-production, check-routing-production, open-issue-production]
+    if: ${{ always() && (needs.promote-production.result == 'failure' || needs.check-routing-production.result == 'failure') }}
 
     runs-on: ubuntu-22.04
     environment: production
+
+    outputs:
+      result: ${{ steps.rollback.outputs.result }}
 
     steps:
     - name: Load secrets from 1password
@@ -483,23 +755,37 @@ jobs:
       uses: google-github-actions/setup-gcloud@v3
     - name: Authentication on GCloud
       run: |
-        echo "$GCP_IAM_SERVICE_ACCOUNT_KEY" > gcloud-service-key.json
-        gcloud auth activate-service-account --key-file gcloud-service-key.json
+        echo "$GCP_IAM_SERVICE_ACCOUNT_KEY" > "$RUNNER_TEMP/gcloud-service-key.json"
+        gcloud auth activate-service-account --key-file "$RUNNER_TEMP/gcloud-service-key.json"
       env:
         GCP_IAM_SERVICE_ACCOUNT_KEY: ${{ env.GCP_IAM_SERVICE_ACCOUNT_KEY }}
     - run: gcloud config set project serverest
-    - name: Update production traffic to the previous revision
+    - name: Update production traffic to the previous revision, if the new one still holds traffic
+      id: rollback
+      # Como na vigia: um re-run de um run antigo não pode tirar o tráfego de uma revisão mais nova. Só reverte
+      # se a revisão nova deste run ainda tem alguma porcentagem; sem ela, termina como substituida.
       # A anterior está escalada a zero: a primeira requisição espera 10 a 12 s pela instância subir.
       run: |
+        TRAFFIC=$(gcloud run services describe "$SERVICE_PRODUCTION" --region "$REGION" --format=json | jq '.status.traffic')
+        if ! jq -e --arg new "$NEW" 'any(.[]; .revisionName == $new and (.percent // 0) > 0)' <<< "$TRAFFIC" > /dev/null; then
+          echo "$TRAFFIC"
+          echo "::notice::$NEW não tem mais tráfego; rollback não feito"
+          echo "result=substituida" >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
         gcloud run \
           services update-traffic "$SERVICE_PRODUCTION" \
           --region "$REGION" \
           --to-revisions "$PREVIOUS=100"
-        gcloud run services describe "$SERVICE_PRODUCTION" --region "$REGION" --format=json | jq '.status.traffic'
+        echo "result=revertido" >> "$GITHUB_OUTPUT"
+        # Só para o log: o tráfego já voltou, uma leitura que falha aqui não pode marcar o rollback como falho.
+        gcloud run services describe "$SERVICE_PRODUCTION" --region "$REGION" --format=json | jq '.status.traffic' \
+          || echo "::warning::Rollback feito, mas a leitura do tráfego depois dele falhou"
       env:
+        NEW: ${{ needs.deploy-production.outputs.new-revision }}
         PREVIOUS: ${{ needs.deploy-production.outputs.previous-revision }}
     - name: Comment on generated issue about rollback
-      if: needs.open-issue-production.outputs.issue-number != ''
+      if: needs.open-issue-production.outputs.issue-number != '' && steps.rollback.outputs.result == 'revertido'
       # Aqui o tráfego já voltou: um comentário que falha não pode marcar o rollback como falho.
       continue-on-error: true
       run: gh issue comment "$ISSUE_NUMBER" --repo "$GITHUB_REPOSITORY" --body "$BODY"
@@ -519,7 +805,13 @@ jobs:
     name: Remove the canary tag from production
     # A URL da tag manteria a revisão alcançável por fora do domínio. Roda no fim, com sucesso ou rollback;
     # uma falha aqui não muda o resultado do deploy.
-    needs: [deploy-production, test-e2e-smoke-canary, promote-production, test-e2e-smoke-production, rollback-production]
+    needs:
+      - deploy-production
+      - test-e2e-canary
+      - check-logs-canary
+      - promote-production
+      - check-routing-production
+      - rollback-production
     if: ${{ always() && needs.deploy-production.result != 'skipped' }}
 
     runs-on: ubuntu-22.04
@@ -538,8 +830,8 @@ jobs:
       uses: google-github-actions/setup-gcloud@v3
     - name: Authentication on GCloud
       run: |
-        echo "$GCP_IAM_SERVICE_ACCOUNT_KEY" > gcloud-service-key.json
-        gcloud auth activate-service-account --key-file gcloud-service-key.json
+        echo "$GCP_IAM_SERVICE_ACCOUNT_KEY" > "$RUNNER_TEMP/gcloud-service-key.json"
+        gcloud auth activate-service-account --key-file "$RUNNER_TEMP/gcloud-service-key.json"
       env:
         GCP_IAM_SERVICE_ACCOUNT_KEY: ${{ env.GCP_IAM_SERVICE_ACCOUNT_KEY }}
     - run: gcloud config set project serverest
@@ -551,13 +843,18 @@ jobs:
 
   contract-test-rollback:
     name: Contract test - Rollback 'production' tag
-    needs: rollback-production
-    if: ${{ always() && needs.rollback-production.result == 'success' }}
+    # Depois do contract-test-tag-production quando os dois rodam: a promoção marca a tag e a conferência de
+    # roteamento que falha reverte em paralelo, e um DELETE antes do PUT deixaria a tag na versão revertida.
+    # Só roda se o rollback trocou o tráfego (result revertido).
+    needs: [deploy-production, rollback-production, contract-test-tag-production]
+    if: ${{ always() && needs.rollback-production.outputs.result == 'revertido' }}
 
     runs-on: ubuntu-22.04
 
     # Why delete tag on rollback? Read: https://docs.pact.io/pact_broker/tags#handling-rollbacks
     steps:
+    - name: Project checkout
+      uses: actions/checkout@v7
     - name: Load secrets from 1password
       uses: 1password/load-secrets-action@v5
       with:
@@ -565,15 +862,25 @@ jobs:
         version: 2.18.0
       env:
         OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+        GCP_IAM_SERVICE_ACCOUNT_KEY: op://CI-CD/google-cloud/SERVICE_ACCOUNT_KEY
         PACT_BROKER_TOKEN: op://CI-CD/pactflow/PACT_BROKER_TOKEN
-    - name: Delete Production tag recently created
+    - name: Set up Cloud SDK
+      uses: google-github-actions/setup-gcloud@v3
+    - name: Authentication on GCloud
       run: |
-        curl -X DELETE https://paulogoncalves.pactflow.io/pacticipants/$PACTICIPANT/versions/$VERSION/tags/$TAG -H "Authorization: Bearer $PACT_BROKER_TOKEN"
+        echo "$GCP_IAM_SERVICE_ACCOUNT_KEY" > "$RUNNER_TEMP/gcloud-service-key.json"
+        gcloud auth activate-service-account --key-file "$RUNNER_TEMP/gcloud-service-key.json"
       env:
-        PACTICIPANT: ServeRest - API Rest
-        VERSION: ${{ github.sha }}
-        TAG: production
+        GCP_IAM_SERVICE_ACCOUNT_KEY: ${{ env.GCP_IAM_SERVICE_ACCOUNT_KEY }}
+    - run: gcloud config set project serverest
+    - name: Move the 'production' tag back to the previous revision version
+      run: bash .github/scripts/reverter-tag-pact.sh
+      env:
+        PACT_BROKER_BASE_URL: https://paulogoncalves.pactflow.io
         PACT_BROKER_TOKEN: ${{ env.PACT_BROKER_TOKEN }}
+        REGIAO: ${{ env.REGION }}
+        REVISAO_REVERTIDA: ${{ needs.deploy-production.outputs.new-revision }}
+        REVISAO_ANTERIOR: ${{ needs.deploy-production.outputs.previous-revision }}
 
 # Rollback jobs /\
 
@@ -602,7 +909,7 @@ jobs:
           pactfoundation/pact-cli \
           broker create-version-tag \
           --pacticipant 'ServeRest - API Rest' \
-          --version ${{ github.sha }} \
+          --version "${{ github.sha }}" \
           --tag staging
       env:
         PACT_BROKER_BASE_URL: https://paulogoncalves.pactflow.io
@@ -633,8 +940,126 @@ jobs:
           pactfoundation/pact-cli \
           broker create-version-tag \
           --pacticipant 'ServeRest - API Rest' \
-          --version ${{ github.sha }} \
+          --version "${{ github.sha }}" \
           --tag production
       env:
         PACT_BROKER_BASE_URL: https://paulogoncalves.pactflow.io
         PACT_BROKER_TOKEN: ${{ env.PACT_BROKER_TOKEN }}
+
+  open-issue-unfinished-production:
+    name: Open issue when the production path ends badly without an issue
+    # Os outros jobs de issue só cobrem a revisão reprovada antes do tráfego (open-issue-canary) e a promoção ou
+    # o roteamento que falham (open-issue-production). Este cobre o resto do caminho de produção: a conferência
+    # da tag ou o deploy que falham ou são cancelados, a promoção cancelada no meio, a revisão nova com 100% sem
+    # roteamento conferido ou sem vigia (um cancelamento depois da promoção também cai aqui), o rollback que
+    # falha, a tag production do Pact que não foi posta ou não voltou, e um daqueles jobs de issue que não
+    # conseguiu abrir a dele. Só roda quando o run tentou a produção. Uma issue por run: se open-issue-production
+    # já abriu a dela, estes motivos entram como comentário nela.
+    needs:
+      - check-production-release
+      - deploy-production
+      - open-issue-canary
+      - promote-production
+      - check-routing-production
+      - start-watch-production
+      - open-issue-production
+      - rollback-production
+      - contract-test-tag-production
+      - contract-test-rollback
+    if: ${{ always() && needs.check-production-release.result != 'skipped' }}
+
+    runs-on: ubuntu-22.04
+
+    steps:
+    - name: Create issue when some step of the production path ended badly
+      # always() também no passo: num run cancelado, um passo sem ele não roda.
+      if: ${{ always() }}
+      run: |
+        MOTIVOS=()
+        if [ "$GATE" = failure ]; then
+          MOTIVOS+=("A conferência da tag de release falhou, então a produção ficou de fora deste run.")
+        fi
+        if [ "$DEPLOY" = failure ] || [ "$DEPLOY" = cancelled ]; then
+          MOTIVOS+=("O deploy da revisão sem tráfego terminou como $DEPLOY. O tráfego não foi trocado, mas a revisão pode ter sido criada.")
+        fi
+        if [ "$ISSUE_CANARY" = failure ]; then
+          MOTIVOS+=("Uma conferência da revisão nova falhou e a issue dela não foi aberta.")
+        fi
+        if [ "$PROMOTE" = cancelled ]; then
+          MOTIVOS+=("A promoção foi cancelada no meio: o tráfego pode ter ficado dividido entre \`$PREVIOUS\` e \`$NEW\`.")
+        fi
+        if [ "$PROMOTE" = success ]; then
+          if [ "$ROUTING" != success ] && [ "$ROUTING" != failure ]; then
+            MOTIVOS+=("A revisão nova recebeu o tráfego, mas a conferência de roteamento terminou como $ROUTING: não houve rollback nem vigia.")
+          elif [ "$ROUTING" = success ] && [ "$WATCH" != success ]; then
+            MOTIVOS+=("A revisão nova recebeu o tráfego, mas o disparo da vigia terminou como $WATCH: ela está sem vigia.")
+          fi
+        fi
+        if [ "$PROMOTE" = failure ] || [ "$ROUTING" = failure ]; then
+          if [ -z "$ISSUE_PROD_NUMBER" ]; then
+            MOTIVOS+=("A promoção ou a conferência de roteamento falhou e a issue dela não foi aberta.")
+          fi
+          # O resultado do rollback, e não o do job: revertido trocou o tráfego, substituida não precisava.
+          if [ "$ROLLBACK_RESULT" != revertido ] && [ "$ROLLBACK_RESULT" != substituida ]; then
+            MOTIVOS+=("O rollback não terminou (job $ROLLBACK): a produção pode continuar na revisão nova reprovada \`$NEW\`.")
+          fi
+        fi
+        # A tag na versão nova só importa se ela ficou com o tráfego; revertida, quem cuida é o contract-test-rollback.
+        if [ "$PACT_TAG" = failure ] && [ "$ROLLBACK_RESULT" != revertido ]; then
+          MOTIVOS+=("A tag production do Pact não foi posta na versão nova \`$GITHUB_SHA\`, que serve o tráfego.")
+        fi
+        if [ "$PACT_ROLLBACK" = failure ]; then
+          MOTIVOS+=("O tráfego voltou para \`$PREVIOUS\`, mas a tag production do Pact não voltou junto: ver o job do Pact no run.")
+        fi
+        if [ "${#MOTIVOS[@]}" -eq 0 ]; then
+          echo "O caminho de produção terminou num estado previsto ou com a sua própria issue"
+          exit 0
+        fi
+        LISTA=$(printf '* %s\n' "${MOTIVOS[@]}")
+        if [ -n "$ISSUE_PROD_NUMBER" ]; then
+          COMENTARIO=$(printf '_Comentário gerado automaticamente_\n\nO deploy terminou com mais problemas:\n\n%s\n\nRun: %s\n' "$LISTA" "$RUN_URL")
+          if gh issue comment "$ISSUE_PROD_NUMBER" --repo "$GITHUB_REPOSITORY" --body "$COMENTARIO"; then
+            exit 0
+          fi
+          echo "::warning::O comentário na issue $ISSUE_PROD_NUMBER falhou; abrindo uma issue nova"
+        fi
+        TITLE="Deploy de produção de $GITHUB_REF_NAME terminou fora do caminho previsto"
+        BODY=$(cat <<BODY
+        _Issue gerada automaticamente_
+
+        $LISTA
+
+        | | Detalhe |
+        |---|---|
+        | **Run** | $RUN_URL |
+        | **Codebase** | $CODEBASE_URL |
+        | **Tag** | \`$GITHUB_REF\` |
+        | **Revisão anterior** | \`${PREVIOUS:-não lida}\` |
+        | **Revisão nova** | \`${NEW:-não criada}\` |
+
+        Ver o tráfego atual e, se preciso, voltar para a anterior:
+
+        \`\`\`
+        gcloud run services describe $SERVICE_PRODUCTION --region $REGION --format json | jq '.status.traffic'
+        gcloud run services update-traffic $SERVICE_PRODUCTION --region $REGION --to-revisions ${PREVIOUS:-<revisão anterior>}=100
+        \`\`\`
+        BODY
+        )
+        gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body "$BODY" --assignee PauloGoncalvesBH --label bug
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GATE: ${{ needs.check-production-release.result }}
+        DEPLOY: ${{ needs.deploy-production.result }}
+        ISSUE_CANARY: ${{ needs.open-issue-canary.result }}
+        PROMOTE: ${{ needs.promote-production.result }}
+        ROUTING: ${{ needs.check-routing-production.result }}
+        WATCH: ${{ needs.start-watch-production.result }}
+        ISSUE_PROD_NUMBER: ${{ needs.open-issue-production.outputs.issue-number }}
+        ROLLBACK: ${{ needs.rollback-production.result }}
+        ROLLBACK_RESULT: ${{ needs.rollback-production.outputs.result }}
+        PACT_TAG: ${{ needs.contract-test-tag-production.result }}
+        PACT_ROLLBACK: ${{ needs.contract-test-rollback.result }}
+        PREVIOUS: ${{ needs.deploy-production.outputs.previous-revision }}
+        NEW: ${{ needs.deploy-production.outputs.new-revision }}
+        RUN_URL: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        CODEBASE_URL: https://github.com/${{ github.repository }}/tree/${{ github.sha }}
