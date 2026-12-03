@@ -1,6 +1,6 @@
 const axios = require('axios')
 const chai = require('chai')
-const nock = require('nock')
+const nock = require('nock').default
 const sinon = require('sinon')
 
 const sandbox = sinon.createSandbox()
