@@ -37,11 +37,16 @@ exports.delete = async (req, res) => {
 }
 
 exports.put = async (req, res) => {
-  const idInexistenteEEmailRepetido = await service.existeUsuario({ email: req.body.email, $not: { _id: req.params.id } })
+  const { id } = req.params
+  const idInexistenteEEmailRepetido = await service.existeUsuario({ email: req.body.email, $not: { _id: id } })
   if (idInexistenteEEmailRepetido) {
     return res.status(400).send({ message: constant.EMAIL_ALREADY_USED })
   }
-  const registroCriado = await service.createOrUpdateById(req.params.id, req.body)
-  if (registroCriado._id !== req.params.id) { return res.status(201).send({ message: constant.POST_SUCCESS, _id: registroCriado._id }) }
+  const usuarioExistente = await service.getOne(id)
+  if (!usuarioExistente) {
+    const registroCriado = await service.createUser({ ...req.body, _id: id })
+    return res.status(201).send({ message: constant.POST_SUCCESS, _id: registroCriado._id })
+  }
+  await service.createOrUpdateById(id, req.body)
   res.status(200).send({ message: constant.PUT_SUCCESS })
 }

@@ -5,14 +5,17 @@ const rotaUsuarios = '/usuarios'
 
 describe(rotaUsuarios + ' PUT', () => {
   it('Cadastro com sucesso', async () => {
-    const { body } = await request.put(rotaUsuarios + '/a').send({
+    const id = faker.string.alphanumeric(10)
+    const { body } = await request.put(`${rotaUsuarios}/${id}`).send({
       nome: faker.person.firstName() + ' ' + faker.person.lastName(),
       email: faker.internet.email(),
       password: faker.internet.password(),
       administrador: `${faker.helpers.arrayElement([true, false])}`
     }).expect(201)
 
-    chai.assert.deepEqual(body, { message: 'Cadastro realizado com sucesso', _id: body._id })
+    chai.assert.deepEqual(body, { message: 'Cadastro realizado com sucesso', _id: id })
+    const { body: usuario } = await request.get(`${rotaUsuarios}/${id}`).expect(200)
+    chai.assert.equal(usuario._id, id)
   })
 
   it('Email já utilizado', async () => {
