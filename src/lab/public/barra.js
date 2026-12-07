@@ -265,7 +265,8 @@ window.ServeRestBarra = (function () {
     if (leitura) leitura.textContent = `, ${titulo}`
   }
 
-  // Na página inicial ninguém mais consulta os dados: a barra pergunta a cada 5 s, só com a página à vista.
+  // A barra pergunta a cada 5 s, só com a página à vista, sempre na janela de 1 s: a de status mostra outras
+  // janelas no gráfico, e 5 pontos delas não seriam 5 s. Sem resposta, a bolinha volta ao cinza.
   function acompanharTrafego () {
     if (!$('status-link')) return
     let emAndamento = false
@@ -274,8 +275,9 @@ window.ServeRestBarra = (function () {
       emAndamento = true
       try {
         const resposta = await fetch('/status/dados?janela=1', { cache: 'no-store' })
-        if (resposta.ok) pintarBolinha((await resposta.json()).pontos)
+        pintarBolinha(resposta.ok ? (await resposta.json()).pontos : [])
       } catch (e) {
+        pintarBolinha([])
       } finally {
         emAndamento = false
       }
@@ -288,9 +290,8 @@ window.ServeRestBarra = (function () {
   /* ---------- Início ---------- */
 
   // t: textos lab.topbar.*; announce: anúncio para o leitor de tela; ultimoFoco: o último elemento focado que a
-  // página lembra; antesDeMover: fecha o que a página tem aberto na barra antes de os itens mudarem de lugar;
-  // trafegoProprio: a página já consulta os dados e chama pintarBolinha.
-  function iniciar ({ t, announce = () => {}, ultimoFoco = () => null, antesDeMover = () => {}, trafegoProprio = false }) {
+  // página lembra; antesDeMover: fecha o que a página tem aberto na barra antes de os itens mudarem de lugar.
+  function iniciar ({ t, announce = () => {}, ultimoFoco = () => null, antesDeMover = () => {} }) {
     opcoes = { t, announce, ultimoFoco, antesDeMover }
     setupView()
     document.querySelectorAll('#lang-menu a[data-lang]').forEach(link => link.addEventListener('click', followLanguageLink))
@@ -301,8 +302,8 @@ window.ServeRestBarra = (function () {
     if (window.ResizeObserver) new ResizeObserver(placeBarItems).observe(document.body)
     else window.addEventListener('resize', placeBarItems)
     glowLanguage()
-    if (!trafegoProprio) acompanharTrafego()
-    return { closeMenu, pintarBolinha }
+    acompanharTrafego()
+    return { closeMenu }
   }
 
   return { iniciar, pintarBolinha, estadoDoTrafego }
