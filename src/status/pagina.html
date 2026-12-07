@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="{{lang}}" data-version="{{version}}" data-notice-url="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{status.page_title}} | ServeRest</title>
+<link rel="icon" type="image/svg+xml" href="/lab/assets/img/favicon.svg">
+<script>{{script.prefs-boot}}</script>
+<link rel="stylesheet" href="/lab/assets/base.css?v={{version}}">
+<link rel="stylesheet" href="/status/assets/status.css?v={{version}}">
+</head>
+<body>
+<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+</svg>
+<a class="skip-link" href="#principal">{{lab.page.skip_link}}</a>
+{{barra}}
+<div class="faixa">
+  <h1>{{status.title}}</h1>
+  <p>{{status.intro}}</p>
+</div>
+
+<div class="controles">
+  <div class="alternar" role="group" aria-label="{{status.window}}" id="janela">
+    <button type="button" data-janela="1" aria-pressed="true">1 s</button>
+    <button type="button" data-janela="5" aria-pressed="false">5 s</button>
+    <button type="button" data-janela="15" aria-pressed="false">15 s</button>
+    <button type="button" data-janela="60" aria-pressed="false">1 min</button>
+  </div>
+  <span class="ao-vivo" id="ao-vivo"><span class="ponto"></span><span id="ao-vivo-texto"></span></span>
+  <div class="alternar"><button type="button" id="pausar" aria-pressed="false">{{status.pause}}</button></div>
+</div>
+
+<div class="layout">
+  <main class="principal" id="principal" aria-live="off"></main>
+  <aside class="lateral">
+    <section class="cartao painel" aria-labelledby="rl-titulo">
+      <h3 id="rl-titulo">{{status.rate_limit}}<span class="estado" id="rl-estado"></span></h3>
+      <label class="interruptor"><input type="checkbox" id="rl-ligado"> {{status.rl_enable}}</label>
+      <div class="campos">
+        <input type="number" id="rl-requisicoes" min="1" max="1000000" step="1" value="300" aria-label="{{status.rl_requests_label}}">
+        <span>{{status.rl_requests}}</span>
+        <input type="number" id="rl-segundos" min="1" max="86400" step="1" value="30" aria-label="{{status.rl_seconds_label}}">
+        <span>{{status.rl_seconds}}</span>
+      </div>
+      <p class="aviso" id="rl-aviso" hidden></p>
+      <div class="acoes">
+        <button type="button" class="botao" id="rl-aplicar" disabled>{{status.rl_apply}}</button>
+        <button type="button" class="botao link" id="rl-online">{{status.rl_online}}</button>
+      </div>
+      <p class="resumo" id="rl-resumo" aria-live="polite"></p>
+      <p class="rotulo">{{status.rl_cli}}</p>
+      <code class="cli" id="rl-comando"></code>
+      <details><summary>{{status.what}}</summary><p>{{status.rl_help}}</p></details>
+    </section>
+    <div class="lateral-dados" id="lateral"></div>
+  </aside>
+</div>
+
+<footer class="rodape">{{status.footer}} · <a href="https://github.com/ServeRest/ServeRest" target="_blank" rel="noopener">{{status.repo}}</a></footer>
+
+<p class="sr-only" id="anuncio" aria-live="polite"></p>
+<script type="application/json" id="textos">{{textos}}</script>
+<script src="/lab/assets/barra.js?v={{version}}"></script>
+<script src="/status/assets/status.js?v={{version}}"></script>
+</body>
+</html>
