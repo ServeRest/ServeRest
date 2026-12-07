@@ -17,7 +17,12 @@ function appDeTeste (opcoes = {}) {
   app.use(meu.middleware)
   app.get('/status/dados', (req, res) => res.json(meu.dados(1)))
   app.get('/codigo/:codigo', (req, res) => res.status(Number(req.params.codigo)).send('x'))
-  app.get('/espera/:ms', (req, res) => setTimeout(() => res.send('ok'), Number(req.params.ms)))
+  // O teto de 1 s impede que um valor da URL segure um timer por tempo indefinido.
+  app.get('/espera/:ms', (req, res) => {
+    const ms = Number(req.params.ms)
+    if (!(ms >= 0 && ms <= 1000)) return res.sendStatus(400)
+    setTimeout(() => res.send('ok'), ms)
+  })
   app.get('/sem-resposta', (req, res) => { req.socket.destroy() })
   return { meu, http: supertest(app) }
 }
