@@ -5,7 +5,7 @@ const { readFileSync } = require('fs')
 const { join } = require('path')
 
 const { version } = require('../../package.json')
-const { renderTemplate, valoresDaBarra } = require('../lab')
+const { abasDasPaginas, renderTemplate, valoresDaBarra } = require('../lab')
 const { cacheNoStatic } = require('../lab/entrega')
 const { criarColetor } = require('./coletor')
 const { criarLimite, limiteValido, MAXIMO_DE_REQUISICOES, MAXIMO_DE_SEGUNDOS } = require('./limite')
@@ -35,9 +35,11 @@ function montarPagina (idioma) {
   const chaves = Object.keys(traducoes).filter(chave => chave.startsWith('status.'))
   const textos = chaves.reduce((saida, chave) => ({ ...saida, [chave]: traducoes[chave] }), {})
   const valores = chaves.reduce((saida, chave) => ({ ...saida, [chave]: escapeHtml(traducoes[chave]) }), {})
+  const barra = valoresDaBarra(idioma, version)
   return renderTemplate(template, {
-    ...valoresDaBarra(idioma, version),
+    ...barra,
     ...valores,
+    abas: abasDasPaginas(idioma, barra, 'status'),
     lang: idioma,
     textos: JSON.stringify(textos).replace(/</g, '\\u003c')
   })

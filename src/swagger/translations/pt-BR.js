@@ -669,6 +669,7 @@ module.exports = {
   'lab.guide.tour.history_title': 'Histórico e token em uso',
   'lab.guide.tour.history_on': 'O selo {badge} marca o `POST /login` cujo token as rotas com cadeado enviam agora.',
   'lab.guide.tour.history_off': 'O selo {badge} aparece no `POST /login` depois de “{button}”.',
+  'lab.topbar.pages': 'Páginas do ServeRest',
   'lab.topbar.status': 'Status do servidor',
   'status.page_title': 'Status do servidor',
   'status.back': 'Página inicial',

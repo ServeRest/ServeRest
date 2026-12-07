@@ -669,6 +669,7 @@ module.exports = {
   'lab.guide.tour.history_title': 'History and token in use',
   'lab.guide.tour.history_on': 'The {badge} badge marks the `POST /login` whose token the routes with a padlock send now.',
   'lab.guide.tour.history_off': 'The {badge} badge shows up on `POST /login` after “{button}”.',
+  'lab.topbar.pages': 'ServeRest pages',
   'lab.topbar.status': 'Server status',
   'status.page_title': 'Server status',
   'status.back': 'Home page',

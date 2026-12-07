@@ -25,9 +25,8 @@
         <a class="version-tag" id="version" href="https://github.com/ServeRest/ServeRest/releases/tag/v{{version}}" target="_blank" rel="noopener"><span class="v-short" aria-hidden="true">v{{version}}</span><span class="v-long">{{topbar.version}}</span><span class="m-arrow" aria-hidden="true">↗</span><span class="sr-only"> {{lab.link.new_tab}}</span></a>
       </div>
     </div>
-    <a class="docs-link" href="/?lang={{lang}}">{{lab.page.heading}}</a>
+    {{abas}}
     <a class="docs-link" href="/swagger?lang={{lang}}" target="_blank" rel="noopener"><span class="docs-long">{{lab.topbar.docs_full}}</span><span class="docs-short" aria-hidden="true">Swagger</span><span class="m-arrow" aria-hidden="true">↗</span><span class="sr-only"> {{lab.link.new_tab}}</span></a>
-    <a class="docs-link atual" href="/status?lang={{lang}}" aria-current="page"><span class="docs-long">{{lab.topbar.status}}</span><span class="docs-short" aria-hidden="true">Status</span></a>
     <div class="bar-end" id="bar-end">
       <div class="menu-wrap">
         <button class="cap lang-btn" type="button" id="lang-btn" data-menu aria-expanded="false" aria-controls="lang-menu"><img src="/flags/{{lang.flag}}" alt="" width="20" height="14"><span class="lang-code">{{lang.code}}</span><span class="sr-only">, {{lang.name}}. {{lab.topbar.lang_change}}</span><svg class="chev" width="12" height="12" aria-hidden="true"><use href="#i-chev"/></svg></button>

@@ -42,8 +42,6 @@
 body { margin: 0; background: var(--canvas); color: var(--ink); font: .9375rem/1.45 "Open Sans", system-ui, sans-serif; }
 a { color: var(--purple-deep); }
 
-/* A página atual na barra: sem sublinhado, como um rótulo e não um link. */
-.topbar .docs-link.atual { text-decoration: none; box-shadow: inset 0 -2px 0 var(--bar-fg); }
 .logo-link { display: block; }
 
 .faixa { padding: 1rem 1.2rem .2rem; }
@@ -135,5 +133,5 @@ a { color: var(--purple-deep); }
 /* Telefone: a página inicial leva versão, links e preferências para "Mais opções" (app.js). Aqui ficam a marca e
    o idioma; o logo leva à página inicial. */
 @media (max-width: 759px) {
-  .topbar .version-box, .topbar .prefs, .topbar .docs-link { display: none; }
+  .topbar .version-box, .topbar .prefs, .topbar .docs-link, .topbar .page-tabs { display: none; }
 }

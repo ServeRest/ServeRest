@@ -81,10 +81,19 @@ function flagValues (language, translations) {
   }), { 'lang.flag': atual.flag, 'lang.code': atual.code, 'lang.name': escapeHtml(translations[atual.name]) })
 }
 
+// As duas páginas do ServeRest local como abas da barra, a atual colada na faixa roxa. A página de status reaproveita.
+function abasDasPaginas (language, values, atual) {
+  const aba = (pagina, href, texto, extra = '') => `<a class="page-tab" href="${href}?lang=${language}"${pagina === atual ? ' aria-current="page"' : ''}>${extra}${texto}</a>`
+  return `<nav class="page-tabs" id="status-link" aria-label="${values['lab.topbar.pages']}">` +
+    aba('api', '/', values['lab.page.heading']) +
+    aba('status', '/status', values['lab.topbar.status'], '<span class="vivo" aria-hidden="true"></span>') +
+    '</nav>'
+}
+
 // A página de status só existe quando o ServeRest roda na máquina de quem estuda: só lá a barra leva a ela.
 function linkDoStatus (language, values) {
   if (!aplicacaoExecutandoLocalmente()) return ''
-  return `<a class="docs-link" id="status-link" href="/status?lang=${language}" target="_blank" rel="noopener"><span class="docs-long">${values['lab.topbar.status']}</span><span class="docs-short" aria-hidden="true">Status</span><span class="m-arrow" aria-hidden="true">↗</span><span class="sr-only"> ${values['lab.link.new_tab']}</span></a>`
+  return abasDasPaginas(language, values, 'api')
 }
 
 function pageValues (language, translations) {
@@ -144,6 +153,7 @@ function valoresDaBarra (language, pageVersion) {
 
 module.exports = {
   LAB_ASSETS_DIR,
+  abasDasPaginas,
   valoresDaBarra,
   paginaPronta,
   renderLabPage,
