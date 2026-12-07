@@ -876,7 +876,8 @@
       $('more-menu').append(...[$('docs-link'), statusLink, $('version-box')].filter(Boolean))
     } else {
       $('brand').append($('version-box'))
-      $('guide-open').after(...[$('docs-link'), statusLink].filter(Boolean))
+      $('guide-open').after($('docs-link'))
+      if (statusLink) $('brand').after(statusLink)
       $('lang-btn').parentNode.after($('prefs'))
     }
     if (!moved || document.activeElement === moved) return
