@@ -4,6 +4,7 @@ const supertest = require('supertest')
 
 const { coletor } = require('../../../src/status')
 const { criarColetor, FAIXAS_MS, JANELAS, PONTOS, ehRotaDaPagina } = require('../../../src/status/coletor')
+const { criarLimite, lerOpcao, mensagem } = require('../../../src/status/limite')
 const ptBr = require('../../../src/swagger/translations/pt-BR')
 const en = require('../../../src/swagger/translations/en')
 const { version } = require('../../../package.json')
@@ -97,6 +98,88 @@ soLocal('/status/dados GET', () => {
     for (const campo of ['cpu', 'elu', 'atrasoMedio', 'atrasoMaximo', 'rss', 'heap', 'gcMs', 'gcPausas', 'load1', 'load5', 'load15']) {
       expect(ponto[campo], campo).to.be.a('number').and.at.least(0)
     }
+  })
+})
+
+soLocal('/status/limite PUT (limite de requisições local)', () => {
+  // O limite vale para o servidor inteiro: cada teste desliga ao terminar, para não barrar as outras suítes.
+  afterEach(async () => {
+    await request.put('/status/limite').send({ ligado: false }).expect(200)
+  })
+
+  it('liga o limite, devolve o que está em vigor e mostra o mesmo em /status/dados', async () => {
+    const res = await request.put('/status/limite').send({ ligado: true, requisicoes: 300, segundos: 30 }).expect(200)
+    expect(res.headers['cache-control']).to.equal('no-store')
+    expect(res.body).to.deep.equal({ limiteDeRequisicoes: { requisicoes: 300, segundos: 30 } })
+    const dados = await request.get('/status/dados').expect(200)
+    expect(dados.body.servidor.limiteDeRequisicoes).to.deep.equal({ requisicoes: 300, segundos: 30 })
+  })
+
+  it('responde 429 com Retry-After e a mensagem local a quem passa do limite, sem contar as consultas da página', async () => {
+    await request.put('/status/limite').send({ ligado: true, requisicoes: 2, segundos: 60 }).expect(200)
+    for (let i = 0; i < 3; i++) await request.get('/status/dados').expect(200)
+    await request.get('/usuarios').expect(200)
+    await request.get('/usuarios').expect(200)
+    const barrada = await request.get('/usuarios').expect(429)
+    expect(Number(barrada.headers['retry-after'])).to.be.within(1, 60)
+    expect(barrada.body.message).to.match(/^Este IP passou de 2 requisições em 60 segundos, o limite de requisições ligado neste ServeRest\. Aguarde o tempo indicado no header Retry-After e tente de novo\. Para mudar ou desligar o limite, acesse http:\/\/[^/]+\/status\.$/)
+  })
+
+  it('desligar libera na hora, e religar recomeça a janela com o limite novo', async () => {
+    await request.put('/status/limite').send({ ligado: true, requisicoes: 1, segundos: 60 }).expect(200)
+    await request.get('/usuarios').expect(200)
+    await request.get('/usuarios').expect(429)
+    const desligado = await request.put('/status/limite').send({ ligado: false }).expect(200)
+    expect(desligado.body).to.deep.equal({ limiteDeRequisicoes: null })
+    await request.get('/usuarios').expect(200)
+    await request.put('/status/limite').send({ ligado: true, requisicoes: 1, segundos: 60 }).expect(200)
+    await request.get('/usuarios').expect(200)
+    await request.get('/usuarios').expect(429)
+  })
+
+  it('recusa com 400 o corpo que não é um limite válido e mantém o que está em vigor', async () => {
+    await request.put('/status/limite').send({ ligado: true, requisicoes: 300, segundos: 30 }).expect(200)
+    const invalidos = [
+      {},
+      { ligado: true },
+      { ligado: 'true', requisicoes: 300, segundos: 30 },
+      { ligado: true, requisicoes: '300', segundos: 30 },
+      { ligado: true, requisicoes: 0, segundos: 30 },
+      { ligado: true, requisicoes: 1.5, segundos: 30 },
+      { ligado: true, requisicoes: 1000001, segundos: 30 },
+      { ligado: true, requisicoes: 300, segundos: 86401 }
+    ]
+    for (const corpo of invalidos) {
+      const res = await request.put('/status/limite').send(corpo).expect(400)
+      expect(res.body.message).to.equal('Envie {"ligado": false} para desligar ou {"ligado": true, "requisicoes": N, "segundos": S} para ligar, com N inteiro de 1 a 1000000 e S inteiro de 1 a 86400.')
+    }
+    const dados = await request.get('/status/dados').expect(200)
+    expect(dados.body.servidor.limiteDeRequisicoes).to.deep.equal({ requisicoes: 300, segundos: 30 })
+  })
+})
+
+describe('limite de requisições local', () => {
+  it('lê a opção --ratelimit no formato requisições/segundos', () => {
+    expect(lerOpcao('300/30')).to.deep.equal({ requisicoes: 300, segundos: 30 })
+    expect(lerOpcao(' 1/86400 ')).to.deep.equal({ requisicoes: 1, segundos: 86400 })
+    expect(lerOpcao('1000000/1')).to.deep.equal({ requisicoes: 1000000, segundos: 1 })
+    for (const texto of ['', '300', '300/', '/30', '0/30', '300/0', '-1/30', '1.5/2', '300/30/1', 'abc', '1000001/1', '1/86401']) {
+      expect(lerOpcao(texto), texto).to.equal(null)
+    }
+  })
+
+  it('escreve a mensagem do 429 no singular quando o limite é de 1', () => {
+    expect(mensagem({ requisicoes: 1, segundos: 1 }, 'http://localhost:3000')).to.match(/^Este IP passou de 1 requisição em 1 segundo, /)
+  })
+
+  it('não aceita um limite inválido nem guarda a referência do objeto recebido', () => {
+    const limite = criarLimite()
+    expect(limite.obter()).to.equal(null)
+    expect(() => limite.definir({ requisicoes: 0, segundos: 30 })).to.throw(TypeError)
+    const original = { requisicoes: 5, segundos: 10 }
+    limite.definir(original)
+    original.requisicoes = 1
+    expect(limite.obter()).to.deep.equal({ requisicoes: 5, segundos: 10 })
   })
 })
 
@@ -203,6 +286,7 @@ describe('coletor da página de status', () => {
     expect(ehRotaDaPagina('/status')).to.equal(true)
     expect(ehRotaDaPagina('/status/dados')).to.equal(true)
     expect(ehRotaDaPagina('/status/assets/status.js')).to.equal(true)
+    expect(ehRotaDaPagina('/Status/dados')).to.equal(true)
     expect(ehRotaDaPagina('/statuses')).to.equal(false)
     expect(ehRotaDaPagina('/usuarios')).to.equal(false)
   })

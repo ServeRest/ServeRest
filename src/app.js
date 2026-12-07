@@ -96,7 +96,9 @@ app.use(timeout())
 // O Retry-After do 429 diz quanto esperar; sem ele aqui, um front em outra origem não consegue lê-lo.
 app.use(cors({ exposedHeaders: ['X-ServeRest-Stages', 'Retry-After'] }))
 app.use(moesifMiddleware)
-app.use(etapa('rate_limit', rateLimiter))
+// Na máquina de quem estuda vale o limite que a pessoa liga (--ratelimit ou a página de status); online, o do ServeRest.
+/* istanbul ignore next */
+app.use(etapa('rate_limit', paginaDeStatus ? paginaDeStatus.limite.middleware : rateLimiter))
 
 app.disable('etag')
 

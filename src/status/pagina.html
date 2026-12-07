@@ -38,7 +38,28 @@
 
 <div class="layout">
   <main class="principal" id="principal" aria-live="off"></main>
-  <aside class="lateral" id="lateral"></aside>
+  <aside class="lateral">
+    <section class="cartao painel" aria-labelledby="rl-titulo">
+      <h3 id="rl-titulo">{{status.rate_limit}}<span class="estado" id="rl-estado"></span></h3>
+      <label class="interruptor"><input type="checkbox" id="rl-ligado"> {{status.rl_enable}}</label>
+      <div class="campos">
+        <input type="number" id="rl-requisicoes" min="1" max="1000000" step="1" value="300" aria-label="{{status.rl_requests_label}}">
+        <span>{{status.rl_requests}}</span>
+        <input type="number" id="rl-segundos" min="1" max="86400" step="1" value="30" aria-label="{{status.rl_seconds_label}}">
+        <span>{{status.rl_seconds}}</span>
+      </div>
+      <p class="aviso" id="rl-aviso" hidden></p>
+      <div class="acoes">
+        <button type="button" class="botao" id="rl-aplicar" disabled>{{status.rl_apply}}</button>
+        <button type="button" class="botao link" id="rl-online">{{status.rl_online}}</button>
+      </div>
+      <p class="resumo" id="rl-resumo" aria-live="polite"></p>
+      <p class="rotulo">{{status.rl_cli}}</p>
+      <code class="cli" id="rl-comando"></code>
+      <details><summary>{{status.what}}</summary><p>{{status.rl_help}}</p></details>
+    </section>
+    <div class="lateral-dados" id="lateral"></div>
+  </aside>
 </div>
 
 <footer class="rodape">{{status.footer}} · <a href="https://github.com/ServeRest/ServeRest" target="_blank" rel="noopener">{{status.repo}}</a></footer>

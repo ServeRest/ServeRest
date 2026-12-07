@@ -8,6 +8,8 @@ const { version } = require('../../package.json')
 const { renderTemplate } = require('../lab')
 const { cacheNoStatic } = require('../lab/entrega')
 const { criarColetor } = require('./coletor')
+const { criarLimite, limiteValido, MAXIMO_DE_REQUISICOES, MAXIMO_DE_SEGUNDOS } = require('./limite')
+const { conf } = require('../utils/conf')
 const usuariosService = require('../services/usuarios-service')
 const produtosService = require('../services/produtos-service')
 const carrinhosService = require('../services/carrinhos-service')
@@ -46,8 +48,12 @@ function montarPagina (idioma) {
 
 const paginas = new Map(Object.keys(TRADUCOES).map(idioma => [idioma, montarPagina(idioma)]))
 
+// Começa com o valor da opção --ratelimit; a página de status muda até o ServeRest reiniciar.
+const limite = criarLimite({ inicial: conf.limiteDeRequisicoes })
+
 const coletor = criarColetor({
   versao: version,
+  limiteDeRequisicoes: limite.obter,
   contarRegistros: () => ({
     usuarios: usuariosService.total(),
     produtos: produtosService.total(),
@@ -56,7 +62,7 @@ const coletor = criarColetor({
 })
 
 // As rotas da página. O middleware do coletor entra à parte, no começo do app, para medir todas as requisições,
-// inclusive as que terminam em 429 ou 405.
+// inclusive as que terminam em 429 ou 405. O do limite também, no lugar do rate limiter do ServeRest online.
 function rotasDoStatus (idiomaDaRequisicao) {
   const rotas = express.Router()
   rotas.get('/status', (req, res) => {
@@ -67,8 +73,22 @@ function rotasDoStatus (idiomaDaRequisicao) {
     res.set('Cache-Control', 'no-store')
     res.json(coletor.dados(Number(req.query.janela)))
   })
+  rotas.put('/status/limite', (req, res) => {
+    res.set('Cache-Control', 'no-store')
+    const { ligado, requisicoes, segundos } = req.body
+    if (ligado === false) {
+      limite.definir(null)
+    } else if (ligado === true && limiteValido({ requisicoes, segundos })) {
+      limite.definir({ requisicoes, segundos })
+    } else {
+      return res.status(400).json({
+        message: `Envie {"ligado": false} para desligar ou {"ligado": true, "requisicoes": N, "segundos": S} para ligar, com N inteiro de 1 a ${MAXIMO_DE_REQUISICOES} e S inteiro de 1 a ${MAXIMO_DE_SEGUNDOS}.`
+      })
+    }
+    res.json({ limiteDeRequisicoes: limite.obter() })
+  })
   rotas.use('/status/assets', express.static(PASTA_DOS_ASSETS, { setHeaders: cacheNoStatic }))
   return rotas
 }
 
-module.exports = { coletor, rotasDoStatus }
+module.exports = { coletor, limite, rotasDoStatus }

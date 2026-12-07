@@ -83,6 +83,7 @@ a { color: var(--purple-deep); }
 @media (min-width: 160rem) { .layout { grid-template-columns: minmax(0, 1fr) 26rem; } }
 .principal { container-type: inline-size; display: flex; flex-direction: column; gap: 1.4rem; min-width: 0; }
 .lateral { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.lateral-dados { display: flex; flex-direction: column; gap: 1rem; }
 @media (min-width: 80rem) { .lateral { position: sticky; top: 3.6rem; align-self: start; max-height: calc(100vh - 4.2rem); overflow: auto; } }
 .grupo h2 { margin: 0; font: 600 1.05rem "Titillium Web", sans-serif; }
 .grupo > p { margin: .1rem 0 .6rem; font-size: .85rem; color: var(--graphite); }
@@ -117,3 +118,23 @@ a { color: var(--purple-deep); }
 .infos dd { margin: 0; font-family: "Source Code Pro", monospace; text-align: right; }
 
 .rodape { padding: 0 1.2rem 2rem; color: var(--graphite); font-size: .85rem; max-width: 200rem; margin: 0 auto; }
+
+/* Painel do limite de requisições: fica fora da área redesenhada a cada segundo, para não apagar o que se digita. */
+.painel h3 { justify-content: flex-start; }
+.estado { margin-left: auto; font-size: .75rem; font-weight: 600; border-radius: 999px; padding: .05rem .55rem; }
+.estado.ligado { background: #e3f1e7; color: var(--ok); }
+.estado.desligado { background: var(--canvas); color: var(--graphite); }
+.interruptor { display: flex; align-items: center; gap: .5rem; font-size: .9rem; cursor: pointer; }
+.interruptor input { width: 1.1rem; height: 1.1rem; accent-color: var(--purple); }
+.campos { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; font-size: .9rem; }
+.campos input { width: 5.5rem; padding: .3rem .4rem; border: 1px solid var(--border); border-radius: 4px; font: inherit; font-family: "Source Code Pro", monospace; }
+.campos input:disabled { background: var(--canvas); color: var(--graphite); }
+.painel .aviso { margin: 0; font-size: .85rem; color: var(--warn); }
+.acoes { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.botao { background: var(--purple); color: #fff; border: 0; border-radius: 4px; padding: .4rem .9rem; font: inherit; cursor: pointer; }
+.botao:disabled { background: var(--border); color: var(--graphite); cursor: default; }
+.botao.link { background: none; color: var(--purple-deep); padding: .4rem 0; text-decoration: underline; }
+.botao:focus-visible, .campos input:focus-visible, .interruptor input:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.painel .resumo { margin: 0; font-size: .85rem; }
+.painel .rotulo { margin: .2rem 0 0; font-size: .8rem; color: var(--graphite); }
+.cli { display: block; background: #1e1e1e; color: #f3f3f3; border-radius: 4px; padding: .45rem .6rem; font: .8rem "Source Code Pro", monospace; overflow-wrap: anywhere; }
