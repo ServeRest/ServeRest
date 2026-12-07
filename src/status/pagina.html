@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{lang}}">
+<html lang="{{lang}}" data-version="{{version}}" data-notice-url="">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,44 +16,7 @@
   <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
 </svg>
 <a class="skip-link" href="#principal">{{lab.page.skip_link}}</a>
-<!-- A mesma barra da página inicial (base.css): marca, links, idioma e preferências. Aqui a página atual é o status. -->
-<header class="topbar">
-  <div class="topbar-inner wrap">
-    <div class="brand" id="brand">
-      <a class="logo-link" href="/?lang={{lang}}"><span class="logo" role="img" aria-label="{{lab.topbar.logo}}"></span></a>
-      <div class="version-box" id="version-box">
-        <a class="version-tag" id="version" href="https://github.com/ServeRest/ServeRest/releases/tag/v{{version}}" target="_blank" rel="noopener"><span class="v-short" aria-hidden="true">v{{version}}</span><span class="v-long">{{topbar.version}}</span><span class="m-arrow" aria-hidden="true">↗</span><span class="sr-only"> {{lab.link.new_tab}}</span></a>
-      </div>
-    </div>
-    {{abas}}
-    <a class="docs-link" href="/swagger?lang={{lang}}" target="_blank" rel="noopener"><span class="docs-long">{{lab.topbar.docs_full}}</span><span class="docs-short" aria-hidden="true">Swagger</span><span class="m-arrow" aria-hidden="true">↗</span><span class="sr-only"> {{lab.link.new_tab}}</span></a>
-    <div class="bar-end" id="bar-end">
-      <div class="menu-wrap">
-        <button class="cap lang-btn" type="button" id="lang-btn" data-menu aria-expanded="false" aria-controls="lang-menu"><img src="/flags/{{lang.flag}}" alt="" width="20" height="14"><span class="lang-code">{{lang.code}}</span><span class="sr-only">, {{lang.name}}. {{lab.topbar.lang_change}}</span><svg class="chev" width="12" height="12" aria-hidden="true"><use href="#i-chev"/></svg></button>
-        <div class="menu lang-menu" id="lang-menu" hidden>
-          <p class="m-h" id="lang-menu-title">{{lab.topbar.languages}}</p>
-          <ul class="m-list" aria-labelledby="lang-menu-title">
-            <li><a class="m-item" href="?lang=pt-BR" hreflang="pt-BR" lang="pt-BR"{{flag.pt-BR.current}}><img src="/flags/flag_brazil.svg" alt="" width="20" height="14">{{lab.lang.pt_br}}<svg class="m-check" width="16" height="16" aria-hidden="true"><use href="#i-check"/></svg></a></li>
-            <li><a class="m-item" href="?lang=es" hreflang="es" lang="es"{{flag.es.current}}><img src="/flags/flag_peru.svg" alt="" width="20" height="14">{{lab.lang.es}}<svg class="m-check" width="16" height="16" aria-hidden="true"><use href="#i-check"/></svg></a></li>
-            <li><a class="m-item" href="?lang=en" hreflang="en" lang="en"{{flag.en.current}}><img src="/flags/flag_uk.svg" alt="" width="20" height="14">{{lab.lang.en}}<svg class="m-check" width="16" height="16" aria-hidden="true"><use href="#i-check"/></svg></a></li>
-          </ul>
-        </div>
-      </div>
-      <div class="cap prefs" id="prefs">
-        <div class="seg seg-text" role="group" aria-label="{{lab.topbar.text_size}}" id="seg-text">
-          <button class="seg-btn" type="button" id="text-down" aria-label="A− {{lab.topbar.text_smaller}}"><span aria-hidden="true"><span class="a-s">A</span>−</span></button>
-          <button class="seg-btn" type="button" id="text-up" aria-label="A+ {{lab.topbar.text_larger}}"><span aria-hidden="true"><span class="a-l">A</span>+</span></button>
-        </div>
-        <span class="prefs-sep" aria-hidden="true"></span>
-        <div class="seg seg-theme" role="group" aria-label="{{lab.topbar.theme}}" id="seg-theme">
-          <button class="seg-btn" type="button" data-theme-choice="light" aria-pressed="false" aria-label="{{lab.topbar.theme_light}}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
-          <button class="seg-btn" type="button" data-theme-choice="dark" aria-pressed="false" aria-label="{{lab.topbar.theme_dark}}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.6 10.1A5.9 5.9 0 0 1 5.9 2.4a5.9 5.9 0 1 0 7.7 7.7z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
-        </div>
-      </div>
-    </div>
-  </div>
-  <div class="topbar-band"></div>
-</header>
+{{barra}}
 <div class="faixa">
   <h1>{{status.title}}</h1>
   <p>{{status.intro}}</p>
@@ -98,7 +61,9 @@
 
 <footer class="rodape">{{status.footer}} · <a href="https://github.com/ServeRest/ServeRest" target="_blank" rel="noopener">{{status.repo}}</a></footer>
 
+<p class="sr-only" id="anuncio" aria-live="polite"></p>
 <script type="application/json" id="textos">{{textos}}</script>
+<script src="/lab/assets/barra.js?v={{version}}"></script>
 <script src="/status/assets/status.js?v={{version}}"></script>
 </body>
 </html>

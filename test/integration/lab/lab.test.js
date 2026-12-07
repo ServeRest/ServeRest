@@ -329,7 +329,7 @@ describe('/ GET (marcação da página inicial)', () => {
 
   it('traz o botão do aviso com número e o painel dele escondidos, logo depois do link, sem texto de versão', async () => {
     const { text } = await request.get('/').expect(200)
-    const caixa = /<div class="version-box" id="version-box">([\s\S]*?)<\/div>\s*<\/div>\s*<button class="guide-open"/.exec(text)[1]
+    const caixa = /<div class="version-box" id="version-box">([\s\S]*?)<\/div>\s*<\/div>\s*(?:<nav class="page-tabs"[\s\S]*?<\/nav>\s*)?<button class="guide-open"/.exec(text)[1]
     const botao = /<button [^>]*id="release-btn"[^>]*>/.exec(caixa)[0]
     expect(botao).to.include('aria-expanded="false"')
     expect(botao).to.include('aria-controls="release-panel"')

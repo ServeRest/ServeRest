@@ -39,7 +39,8 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--canvas); color: var(--ink); font: .9375rem/1.45 "Open Sans", system-ui, sans-serif; }
+/* O contêiner "page" é o que a barra do topo consulta (base.css) para se arrumar no telefone, como na página inicial. */
+body { margin: 0; background: var(--canvas); color: var(--ink); font: .9375rem/1.45 "Open Sans", system-ui, sans-serif; container: page / inline-size; }
 a { color: var(--purple-deep); }
 
 .logo-link { display: block; }
@@ -129,9 +130,3 @@ a { color: var(--purple-deep); }
 .painel .resumo { margin: 0; font-size: .85rem; }
 .painel .rotulo { margin: .2rem 0 0; font-size: .8rem; color: var(--graphite); }
 .cli { display: block; background: #1e1e1e; color: #f3f3f3; border-radius: 4px; padding: .45rem .6rem; font: .8rem "Source Code Pro", monospace; overflow-wrap: anywhere; }
-
-/* Telefone: a página inicial leva versão, links e preferências para "Mais opções" (app.js). Aqui ficam a marca e
-   o idioma; o logo leva à página inicial. */
-@media (max-width: 759px) {
-  .topbar .version-box, .topbar .prefs, .topbar .docs-link, .topbar .page-tabs { display: none; }
-}

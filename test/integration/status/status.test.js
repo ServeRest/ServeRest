@@ -39,22 +39,37 @@ soLocal('/status GET (página de status)', () => {
     const res = await request.get('/status').expect(200)
     expect(res.headers['content-type']).to.match(/text\/html/)
     expect(res.headers['cache-control']).to.equal('no-cache, max-age=0')
-    expect(res.text).to.include('<html lang="pt-BR">')
+    expect(res.text).to.include('<html lang="pt-BR" ')
     expect(res.text).to.include(`<h1>${ptBr['status.title']}</h1>`)
     expect(res.text).to.include(`/status/assets/status.js?v=${version}`)
-    expect(res.text).to.include('<option value="pt-BR" selected>')
+    expect(res.text).to.match(/data-lang="pt-BR" aria-current="true"/)
     const textos = JSON.parse(/<script type="application\/json" id="textos">([\s\S]*?)<\/script>/.exec(res.text)[1])
     expect(textos['status.live_60']).to.equal(ptBr['status.live_60'])
-    expect(Object.keys(textos).every(chave => chave.startsWith('status.'))).to.equal(true)
+    expect(Object.keys(textos).every(chave => chave.startsWith('status.') || chave.startsWith('lab.topbar.'))).to.equal(true)
+    expect(textos['lab.topbar.status_ok']).to.equal(ptBr['lab.topbar.status_ok'])
   })
 
   it('retorna a página no idioma pedido e volta ao pt-BR com idioma desconhecido', async () => {
     const emIngles = await request.get('/status?lang=en').expect(200)
-    expect(emIngles.text).to.include('<html lang="en">')
+    expect(emIngles.text).to.include('<html lang="en" ')
     expect(emIngles.text).to.include(`<h1>${en['status.title']}</h1>`)
-    expect(emIngles.text).to.include('<option value="en" selected>')
+    expect(emIngles.text).to.match(/data-lang="en" aria-current="true"/)
     const desconhecido = await request.get('/status?lang=xx').expect(200)
-    expect(desconhecido.text).to.include('<html lang="pt-BR">')
+    expect(desconhecido.text).to.include('<html lang="pt-BR" ')
+  })
+
+  it('usa a barra do topo da página inicial, com a aba do status marcada e sem o "Como usar" nem a linha de opinião', async () => {
+    const { text } = await request.get('/status?lang=en').expect(200)
+    const barra = /<header class="topbar">([\s\S]*?)<\/header>/.exec(text)[1]
+    expect(barra).to.include(`<a class="page-tab" href="/?lang=en">${en['lab.page.heading']}</a>`)
+    expect(barra).to.include('<a class="page-tab" href="/status?lang=en" aria-current="page">')
+    expect(barra).to.include('id="lang-menu"')
+    expect(barra).to.include('id="more-menu"')
+    expect(barra).to.not.include('guide-open')
+    expect(barra).to.not.include('feedback-band')
+    expect(barra).to.not.include('só na página inicial')
+    expect(text).to.include(`/lab/assets/barra.js?v=${version}`)
+    expect(text).to.include(`/lab/assets/base.css?v=${version}`)
   })
 
   it('serve o JS e o CSS da página', async () => {
@@ -308,7 +323,7 @@ describe('link da página de status na página inicial', () => {
   if (!remoto) {
     it('aparece na barra quando o ServeRest roda localmente', async () => {
       const res = await request.get('/?lang=en').expect(200)
-      expect(res.text).to.include(`<a class="docs-link" id="status-link" href="/status?lang=en" target="_blank" rel="noopener"><span class="docs-long">${en['lab.topbar.status']}</span>`)
+      expect(res.text).to.include(`<nav class="page-tabs" id="status-link" aria-label="${en['lab.topbar.pages']}"><a class="page-tab" href="/?lang=en" aria-current="page">${en['lab.page.heading']}</a><a class="page-tab" href="/status?lang=en"><span class="vivo" aria-hidden="true"></span>${en['lab.topbar.status']}<span class="sr-only vivo-texto"></span></a></nav>`)
     })
   }
 

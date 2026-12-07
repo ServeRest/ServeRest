@@ -1488,7 +1488,7 @@ describe('Página do lab: funções puras', () => {
     })
 
     it('a lista lida inclui a página, os scripts e o CSS', () => {
-      expect(nomes.map(nome => nome.split(sep).join('/'))).to.include.members(['page.html', 'index.js', 'public/app.js', 'public/core.js', 'public/guia.js', 'public/prefs-boot.js', 'public/lab.css'])
+      expect(nomes.map(nome => nome.split(sep).join('/'))).to.include.members(['page.html', 'index.js', 'public/app.js', 'public/core.js', 'public/guia.js', 'public/prefs-boot.js', 'public/lab.css', 'barra.html', 'public/barra.js', 'public/base.css'])
     })
 
     it('os textos do fluxo trocados pela página existem e viram a instrução única de como obter um token', () => {
@@ -1539,7 +1539,8 @@ describe('Página do lab: funções puras', () => {
   describe('Preferências', () => {
     const publicDir = join(__dirname, '../../src/lab/public')
     const fonteDoBoot = readFileSync(join(publicDir, 'prefs-boot.js'), 'utf8')
-    const fonteDoApp = readFileSync(join(publicDir, 'app.js'), 'utf8')
+    // As preferências, o idioma e os menus da barra do topo moraram em app.js e hoje estão em barra.js.
+    const fonteDoApp = readFileSync(join(publicDir, 'app.js'), 'utf8') + readFileSync(join(publicDir, 'barra.js'), 'utf8')
 
     function chave (fonte, nome) {
       const match = new RegExp(`const ${nome} = '([^']+)'`).exec(fonte)
@@ -1557,7 +1558,7 @@ describe('Página do lab: funções puras', () => {
       return atributos
     }
 
-    it('prefs-boot.js e app.js usam as mesmas chaves do localStorage para tema e tamanho do texto', () => {
+    it('prefs-boot.js e app.js/barra.js usam as mesmas chaves do localStorage para tema e tamanho do texto', () => {
       ['THEME_KEY', 'TEXT_KEY'].forEach(nome => {
         expect(chave(fonteDoBoot, nome), nome).to.be.a('string')
         expect(chave(fonteDoBoot, nome), nome).to.equal(chave(fonteDoApp, nome))
@@ -1581,7 +1582,7 @@ describe('Página do lab: funções puras', () => {
       serverestLangHandoff: 'HANDOFF_KEY'
     }
 
-    it('cada chave do localStorage e do sessionStorage é uma constante só em app.js, igual à de prefs-boot.js', () => {
+    it('cada chave do localStorage e do sessionStorage é uma constante só em app.js ou barra.js, igual à de prefs-boot.js', () => {
       Object.entries(chavesDeArmazenamento).forEach(([valor, nome]) => {
         expect(fonteDoApp.split(`'${valor}'`).length - 1, valor).to.equal(1)
         expect(chave(fonteDoApp, nome), valor).to.equal(valor)
