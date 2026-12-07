@@ -6,19 +6,54 @@
 <meta name="robots" content="noindex">
 <title>{{status.page_title}} | ServeRest</title>
 <link rel="icon" type="image/svg+xml" href="/lab/assets/img/favicon.svg">
+<script>{{script.prefs-boot}}</script>
+<link rel="stylesheet" href="/lab/assets/base.css?v={{version}}">
 <link rel="stylesheet" href="/status/assets/status.css?v={{version}}">
 </head>
 <body>
-<header class="topo">
-  <a class="logo" href="/?lang={{lang}}"><img src="/lab/assets/img/serverest-logo.png" alt="ServeRest" height="26"></a>
-  <span class="versao">v{{version}}</span>
-  <a class="voltar" href="/?lang={{lang}}">{{status.back}}</a>
-  <span class="espaco"></span>
-  <select id="idioma" aria-label="{{status.language}}">
-    <option value="pt-BR"{{lang.pt-BR}}>Português</option>
-    <option value="en"{{lang.en}}>English</option>
-    <option value="es"{{lang.es}}>Español</option>
-  </select>
+<svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+  <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+</svg>
+<a class="skip-link" href="#principal">{{lab.page.skip_link}}</a>
+<!-- A mesma barra da página inicial (base.css): marca, links, idioma e preferências. Aqui a página atual é o status. -->
+<header class="topbar">
+  <div class="topbar-inner wrap">
+    <div class="brand" id="brand">
+      <a class="logo-link" href="/?lang={{lang}}"><span class="logo" role="img" aria-label="{{lab.topbar.logo}}"></span></a>
+      <div class="version-box" id="version-box">
+        <a class="version-tag" id="version" href="https://github.com/ServeRest/ServeRest/releases/tag/v{{version}}" target="_blank" rel="noopener"><span class="v-short" aria-hidden="true">v{{version}}</span><span class="v-long">{{topbar.version}}</span><span class="m-arrow" aria-hidden="true">↗</span><span class="sr-only"> {{lab.link.new_tab}}</span></a>
+      </div>
+    </div>
+    <a class="docs-link" href="/?lang={{lang}}">{{lab.page.heading}}</a>
+    <a class="docs-link" href="/swagger?lang={{lang}}" target="_blank" rel="noopener"><span class="docs-long">{{lab.topbar.docs_full}}</span><span class="docs-short" aria-hidden="true">Swagger</span><span class="m-arrow" aria-hidden="true">↗</span><span class="sr-only"> {{lab.link.new_tab}}</span></a>
+    <a class="docs-link atual" href="/status?lang={{lang}}" aria-current="page"><span class="docs-long">{{lab.topbar.status}}</span><span class="docs-short" aria-hidden="true">Status</span></a>
+    <div class="bar-end" id="bar-end">
+      <div class="menu-wrap">
+        <button class="cap lang-btn" type="button" id="lang-btn" data-menu aria-expanded="false" aria-controls="lang-menu"><img src="/flags/{{lang.flag}}" alt="" width="20" height="14"><span class="lang-code">{{lang.code}}</span><span class="sr-only">, {{lang.name}}. {{lab.topbar.lang_change}}</span><svg class="chev" width="12" height="12" aria-hidden="true"><use href="#i-chev"/></svg></button>
+        <div class="menu lang-menu" id="lang-menu" hidden>
+          <p class="m-h" id="lang-menu-title">{{lab.topbar.languages}}</p>
+          <ul class="m-list" aria-labelledby="lang-menu-title">
+            <li><a class="m-item" href="?lang=pt-BR" hreflang="pt-BR" lang="pt-BR"{{flag.pt-BR.current}}><img src="/flags/flag_brazil.svg" alt="" width="20" height="14">{{lab.lang.pt_br}}<svg class="m-check" width="16" height="16" aria-hidden="true"><use href="#i-check"/></svg></a></li>
+            <li><a class="m-item" href="?lang=es" hreflang="es" lang="es"{{flag.es.current}}><img src="/flags/flag_peru.svg" alt="" width="20" height="14">{{lab.lang.es}}<svg class="m-check" width="16" height="16" aria-hidden="true"><use href="#i-check"/></svg></a></li>
+            <li><a class="m-item" href="?lang=en" hreflang="en" lang="en"{{flag.en.current}}><img src="/flags/flag_uk.svg" alt="" width="20" height="14">{{lab.lang.en}}<svg class="m-check" width="16" height="16" aria-hidden="true"><use href="#i-check"/></svg></a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="cap prefs" id="prefs">
+        <div class="seg seg-text" role="group" aria-label="{{lab.topbar.text_size}}" id="seg-text">
+          <button class="seg-btn" type="button" id="text-down" aria-label="A− {{lab.topbar.text_smaller}}"><span aria-hidden="true"><span class="a-s">A</span>−</span></button>
+          <button class="seg-btn" type="button" id="text-up" aria-label="A+ {{lab.topbar.text_larger}}"><span aria-hidden="true"><span class="a-l">A</span>+</span></button>
+        </div>
+        <span class="prefs-sep" aria-hidden="true"></span>
+        <div class="seg seg-theme" role="group" aria-label="{{lab.topbar.theme}}" id="seg-theme">
+          <button class="seg-btn" type="button" data-theme-choice="light" aria-pressed="false" aria-label="{{lab.topbar.theme_light}}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.2v1.6M8 13.2v1.6M1.2 8h1.6M13.2 8h1.6M3.2 3.2l1.1 1.1M11.7 11.7l1.1 1.1M3.2 12.8l1.1-1.1M11.7 4.3l1.1-1.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+          <button class="seg-btn" type="button" data-theme-choice="dark" aria-pressed="false" aria-label="{{lab.topbar.theme_dark}}"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.6 10.1A5.9 5.9 0 0 1 5.9 2.4a5.9 5.9 0 1 0 7.7 7.7z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="topbar-band"></div>
 </header>
 <div class="faixa">
   <h1>{{status.title}}</h1>
@@ -26,14 +61,14 @@
 </div>
 
 <div class="controles">
-  <div class="seg" role="group" aria-label="{{status.window}}" id="janela">
+  <div class="alternar" role="group" aria-label="{{status.window}}" id="janela">
     <button type="button" data-janela="1" aria-pressed="true">1 s</button>
     <button type="button" data-janela="5" aria-pressed="false">5 s</button>
     <button type="button" data-janela="15" aria-pressed="false">15 s</button>
     <button type="button" data-janela="60" aria-pressed="false">1 min</button>
   </div>
   <span class="ao-vivo" id="ao-vivo"><span class="ponto"></span><span id="ao-vivo-texto"></span></span>
-  <div class="seg"><button type="button" id="pausar" aria-pressed="false">{{status.pause}}</button></div>
+  <div class="alternar"><button type="button" id="pausar" aria-pressed="false">{{status.pause}}</button></div>
 </div>
 
 <div class="layout">

@@ -1,0 +1,346 @@
+/* Base compartilhada pela página inicial e pela página de status: as cores (claro e escuro), o tamanho do
+   texto escolhido e a barra do topo. Cada página carrega este arquivo antes do próprio CSS. */
+:root {
+  /* Ritmo vertical: uma escala só, em rem (cresce com o tamanho do texto). Dentro de uma seção, os
+     passos pequenos; entre seções, os grandes. */
+  --space-xs: 0.25rem;  /* um rótulo e a sua legenda; linhas de uma mesma legenda */
+  --space-s: 0.5rem;    /* título de seção e a primeira linha; o respiro de cada linha de tabela */
+  --space-m: 0.75rem;   /* partes de uma seção: título e descrição, barra e Copiar como curl */
+  --space-l: 1rem;      /* abas e painel; tabela e a nota do token; acima do campo Authorization */
+  --space-xl: 1.5rem;   /* entre seções; o topo e o fim da zona */
+  --space-2xl: 2rem;    /* antes das abas, a maior divisão da zona */
+  /* Barra superior: igual nos dois esquemas. */
+  --bar-bg: #000000;
+  --bar-fg: #ffffff;
+  --bar-muted: #b9bcc4;
+  --bar-notice: #d7b4ff;
+  /* Marca */
+  --purple: #7900e2;
+  --purple-deep: #5e00b0;
+  --on-purple: #ffffff;
+  /* Roxo usado como texto, seleção e foco: no escuro ele clareia para manter o contraste. */
+  --accent: #7900e2;
+  --accent-strong: #5e00b0;
+  --accent-tint: #f1e6fc;
+  --focus: #7900e2;
+  /* Texto sobre o roxo cheio (a contagem com envios novos). */
+  --on-accent: #ffffff;
+  /* Aba de pasta não escolhida: cinza já em repouso, um degrau mais escura ao passar o mouse. A escolhida
+     tem o fundo do painel e, nos dois cantos de baixo, uma curva côncava de --flare px (cabe no vão de 4 px
+     entre as abas). */
+  --tab-idle: #e4e7eb;
+  --tab-idle-hover: #d8dce1;
+  --flare: 5px;
+  /* No bloco escuro, as opções do curl (-X, -H, -d). */
+  --code-flag: #d3b5ff;
+  /* O fundo do editor do corpo, o código que o aluno escreve (os outros campos continuam brancos). */
+  --editor-bg: #f6f7f9;
+  /* Faixa de título de seção: um degrau abaixo da zona, entre duas linhas. */
+  --band: #f2f3f5;
+  /* A barra de rolagem fina da lista de Rotas, num cinza discreto. */
+  --scroll-thumb: #b9bdc5;
+  /* O esqueleto da resposta e o brilho que passa por ele. */
+  --skel: var(--seg-idle);
+  --skel-shine: #ffffff;
+  /* Largura da quarta coluna (Histórico): a maior largura da coluna da esquerda. */
+  --hist-w: 23rem;
+  /* Superfícies: a página fica um degrau abaixo das zonas. */
+  --canvas: #eceef1;
+  --surface: #ffffff;
+  --input-bg: #ffffff;
+  --well: #f2f3f5;
+  --hover: #f2f3f5;
+  --ink: #3b4151;
+  --graphite: #5d6270;
+  /* Uma cor de borda só: zonas, regras e linhas das colunas. */
+  --border: #d6d9de;
+  /* A borda dos controles passa de 3:1 também sobre o cinza das faixas (#f2f3f5). */
+  --control: #878b95;
+  --ok: #156b2f;
+  --ok-tint: #e8f5ec;
+  --fail: #c4231c;
+  --fail-tint: #fdeeed;
+  --warn: #8a5300;
+  --warn-tint: #fff3d6;
+  /* Cores de método do Swagger, exatas, com letra preta no selo. */
+  --m-get: #61affe;
+  --m-post: #49cc90;
+  --m-put: #fca130;
+  --m-patch: #50e3c2;
+  --m-delete: #f93e3e;
+  --on-method: #000000;
+  --route-tint: 7%;
+  --route-tint-delete: 4.5%;
+  --route-hover: 13%;
+  --bar-tint: 10%;
+  --seg-idle: #d6d9de;
+  --seg-response: #000000;
+  /* Bloco escuro de resposta do Swagger */
+  --code-bg: #333333;
+  --code-fg: #ffffff;
+  --json-key: #ffffff;
+  --json-str: #a2fca2;
+  --json-num: #fcc28c;
+  --json-lit: #d3b5ff;
+  /* As cores da marca nas logos do rodapé e nas setas do Resultado vazio. */
+  --logo-ink: #282828;
+  --logo-accent: #7900e2;
+  --shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  --font-head: "Titillium Web", sans-serif;
+  --font-ui: "Open Sans", sans-serif;
+  --font-code: "Source Code Pro", ui-monospace, monospace;
+  color-scheme: light;
+}
+/* Escuro: derivado do claro, não invertido. A página é a superfície mais funda, as zonas um degrau
+   acima; roxo, verde, vermelho e âmbar clareiam para passar de 4,5:1; o bloco de código fica abaixo
+   da zona. */
+:root[data-theme="dark"] {
+  --logo-ink: #e4e6eb;
+  --logo-accent: #c39bff;
+  --shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  --accent: #c39bff;
+  --accent-strong: #d8bdff;
+  --accent-tint: #2e2245;
+  --focus: #c39bff;
+  --on-accent: #111215;
+  --tab-idle: #30343c;
+  --tab-idle-hover: #3b4049;
+  --editor-bg: #30343c;
+  --band: #24272d;
+  --scroll-thumb: #4b505a;
+  --skel-shine: #575d69;
+  --canvas: #111215;
+  --surface: #1b1d22;
+  --input-bg: #131418;
+  --well: #25282e;
+  --hover: #262930;
+  --ink: #e4e6eb;
+  --graphite: #a8adb8;
+  --border: #363a43;
+  --control: #7a808c;
+  --ok: #6dd391;
+  --ok-tint: #16281d;
+  --fail: #ff8b82;
+  --fail-tint: #3a1f20;
+  --warn: #f1b55a;
+  --warn-tint: #352a12;
+  --route-tint: 9%;
+  --route-tint-delete: 7%;
+  --route-hover: 16%;
+  --bar-tint: 13%;
+  --seg-idle: #3d414b;
+  --seg-response: #e4e6eb;
+  --code-bg: #0d0e11;
+  --code-fg: #eceef2;
+  --json-key: #eceef2;
+  color-scheme: dark;
+}
+/* Tamanho do texto: só a raiz muda; tudo o que é texto está em rem ou em. */
+html { font-size: 100%; -webkit-text-size-adjust: 100%; }
+html[data-text="grande"] { font-size: 112.5%; }
+html[data-text="maior"] { font-size: 125%; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip-link { position: absolute; left: 16px; top: -48px; background: var(--surface); color: var(--ink); padding: 8px 12px; z-index: 20; }
+.skip-link:focus { top: 8px; }
+/* O link de pular aparece sobre a barra preta: o anel branco, como o dos controles da barra (o roxo
+   fica abaixo de 3:1 contra o preto). */
+.skip-link:focus-visible { outline-color: var(--bar-fg); }
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+/* O conteúdo fica num recipiente centrado, como o do Swagger UI: até 1800 px, 20 px de cada lado (a partir
+   de 2184 px de janela o limite passa a 2184 px, mais abaixo). A barra preta e a faixa roxa ocupam a janela
+   inteira; o conteúdo dela usa o mesmo recipiente. */
+.wrap { width: 100%; max-width: 1800px; margin: 0 auto; padding-left: 20px; padding-right: 20px; }
+/* Barra superior: uma linha de 64 px (56 no telefone) e a faixa roxa. Tudo em px: a barra é a mesma nos três
+   tamanhos de texto. */
+.topbar { background: var(--bar-bg); color: var(--bar-fg); }
+.topbar-inner { position: relative; display: flex; align-items: center; height: 64px; }
+.topbar :focus-visible { outline-color: var(--bar-fg); }
+.brand { display: flex; align-items: center; gap: 10px; margin-right: 32px; flex: none; }
+/* A logo completa (a arte da marca, recortada) como máscara: branca na barra. O PNG fica no dobro da maior
+   altura mostrada, 88 px; a proporção e as divisas do degradê do Sobre seguem as da arte de 4005 x 1536. */
+.logo { display: block; flex: none; height: 44px; aspect-ratio: 4005 / 1536; background-color: var(--bar-fg); -webkit-mask: url("img/serverest-logo.png") 0 0 / 100% 100% no-repeat; mask: url("img/serverest-logo.png") 0 0 / 100% 100% no-repeat; }
+/* A etiqueta mostra "v3.4.0"; o leitor de tela e o menu do telefone, "versão 3.4.0" (.v-long). */
+.version-box { position: relative; display: flex; align-items: center; gap: 6px; }
+.version-tag { font-size: 12px; line-height: 1; color: var(--bar-muted); border: 1px solid #444444; border-radius: 4px; padding: 5px 6px; text-decoration: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.version-tag:hover, .version-tag:focus-visible { color: var(--bar-fg); border-color: #999999; }
+.version-tag .m-arrow { display: none; }
+.brand .v-long { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Aviso de versão nova, colado na etiqueta; o ponto some quando o painel dessa versão já foi aberto. */
+.version-notice { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 24px; min-height: 24px; font-size: 12px; font-weight: 600; color: var(--bar-notice); white-space: nowrap; }
+.version-notice:hover { color: var(--bar-fg); }
+button.version-notice { padding: 0 2px; border: 0; background: none; font-family: inherit; line-height: 1; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; cursor: pointer; }
+button.version-notice[aria-expanded="true"] { color: var(--bar-fg); }
+.version-notice .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.rel-pop { position: absolute; top: calc(100% + 10px); left: 0; z-index: 30; width: min(24rem, calc(100vw - 64px)); background: var(--surface); color: var(--ink); border: 1px solid var(--control); border-radius: 4px; box-shadow: var(--shadow); padding: 14px 16px 16px; display: grid; gap: 8px; font-size: 0.8125rem; line-height: 1.45; white-space: normal; text-align: left; }
+.rel-pop[hidden] { display: none; }
+.rel-pop .rel-title { font-family: var(--font-head); font-size: 1.0625rem; font-weight: 600; line-height: 1.25; }
+.rel-pop .code-page { padding: 6px 10px; }
+.rel-pop a { color: var(--accent); }
+.rel-actions { display: flex; justify-content: flex-end; margin-top: 4px; }
+.topbar .rel-pop :focus-visible { outline-color: var(--focus); }
+.topbar .guide-open { margin-left: 0; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px 0 10px; border: 1px solid var(--bar-notice); border-radius: 4px; background: none; color: var(--bar-notice); font: 600 14px/1 var(--font-ui); white-space: nowrap; flex: none; }
+.topbar .guide-open:hover { background: rgba(215, 180, 255, 0.14); color: var(--bar-fg); }
+.guide-open svg { display: block; flex: none; }
+/* Abaixo de 900 px a documentação mostra "Swagger"; o nome inteiro continua para o leitor de tela. */
+.docs-link { margin-left: 20px; color: var(--bar-fg); font-size: 14px; font-weight: 600; line-height: 20px; padding: 8px 2px; white-space: nowrap; text-decoration: underline solid 1px; text-decoration-color: rgba(255, 255, 255, 0.4); text-underline-offset: 4px; }
+.docs-link:hover, .docs-link:focus-visible { color: var(--bar-fg); text-decoration-color: currentColor; text-decoration-thickness: 1px; }
+.docs-link .m-arrow { display: inline-block; margin-left: 3px; text-decoration: none; }
+.docs-short { display: none; }
+.bar-end { margin-left: auto; display: flex; align-items: center; gap: 12px; flex: none; padding-left: 16px; }
+.cap { display: inline-flex; align-items: center; height: 36px; border: 1px solid #333333; border-radius: 999px; background: none; color: var(--bar-fg); }
+button.cap { cursor: pointer; }
+.lang-btn { gap: 6px; padding: 0 10px 0 12px; font: 600 13px/1 var(--font-ui); letter-spacing: 0.02em; transition: box-shadow 1.5s ease-out; }
+.lang-btn img { display: block; width: 20px; height: 14px; border-radius: 2px; object-fit: cover; }
+.lang-btn .chev { display: block; color: var(--bar-muted); }
+.lang-btn[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.lang-btn:hover, .more-btn:hover { border-color: #777777; }
+/* Depois da troca de idioma, o botão brilha 1 s na cor da bandeira. */
+.lang-btn.lang-glow { transition: box-shadow 0.15s ease-out; }
+.lang-btn[data-glow-lang='pt-BR'].lang-glow { box-shadow: 0 0 6px #009739, 0 0 15px #009739; }
+.lang-btn[data-glow-lang='en'].lang-glow { box-shadow: 0 0 6px #2c6bff, 0 0 15px #2c6bff; }
+.lang-btn[data-glow-lang='es'].lang-glow { box-shadow: 0 0 6px #ff2b2b, 0 0 15px #ff2b2b; }
+@media (prefers-reduced-motion: reduce) { .lang-btn, .lang-btn.lang-glow { transition: none; } }
+/* O tema em uso fica branco e sublinhado (forma além da cor); o outro, cinza claro (11,4:1 no preto). Os
+   títulos e os nomes só aparecem no menu do telefone. */
+.prefs { padding: 0 3px; }
+.prefs-sep { width: 1px; height: 20px; background: #333333; margin: 0 4px; }
+.prefs .m-h, .prefs .m-size, .prefs .m-label { display: none; }
+.seg { display: inline-flex; align-items: center; }
+.seg-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 1px; width: 34px; height: 32px; padding: 0; border: 0; border-radius: 999px; background: none; color: #ffffff; font: 600 14px/1 var(--font-ui); cursor: pointer; }
+.seg-btn:hover { background: #2f3238; }
+.topbar .seg-btn:focus-visible { z-index: 1; outline-offset: 0; }
+.seg-btn[data-theme-choice] { color: var(--bar-muted); }
+.seg-btn[data-theme-choice]:hover { color: #ffffff; }
+/* O estado vem da raiz (gravada antes da primeira pintura): o botão já nasce marcado, sem piscar. */
+:root[data-theme="light"] .seg-btn[data-theme-choice="light"], :root[data-theme="dark"] .seg-btn[data-theme-choice="dark"] { color: #ffffff; }
+:root[data-theme="light"] .seg-btn[data-theme-choice="light"]::after, :root[data-theme="dark"] .seg-btn[data-theme-choice="dark"]::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 2px; height: 2px; border-radius: 1px; background: currentColor; }
+:root[data-text="normal"] #text-down, :root[data-text="maior"] #text-up { color: #80848c; background: none; cursor: not-allowed; }
+@media (forced-colors: active) { :root[data-theme="light"] .seg-btn[data-theme-choice="light"]::after, :root[data-theme="dark"] .seg-btn[data-theme-choice="dark"]::after { background: CanvasText; } }
+.seg-btn .a-s { font-size: 12px; }
+.seg-btn .a-l { font-size: 17px; }
+.seg-btn svg { display: block; }
+.menu-wrap { position: relative; display: flex; }
+.menu { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; width: 248px; max-width: calc(100vw - 20px); background: var(--surface); color: var(--ink); border: 1px solid var(--control); border-radius: 6px; box-shadow: var(--shadow); padding: 6px; font: 400 14px/1.35 var(--font-ui); text-align: left; }
+.topbar .menu :focus-visible { outline-color: var(--focus); outline-offset: -2px; }
+.m-h { margin: 0; padding: 8px 10px 4px; font-size: 12px; font-weight: 600; color: var(--graphite); }
+.m-list { margin: 0; padding: 0; list-style: none; }
+.m-item { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 6px 10px; border-radius: 4px; color: inherit; text-decoration: none; }
+.m-item:hover { background: var(--hover); color: inherit; }
+.m-item img { width: 20px; height: 14px; border-radius: 2px; object-fit: cover; flex: none; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12); }
+.m-check { margin-left: auto; flex: none; visibility: hidden; color: var(--accent); }
+.m-item[aria-current="true"] { font-weight: 600; }
+.m-item[aria-current="true"] .m-check { visibility: visible; }
+.m-sep { display: block; height: 1px; margin: 6px 4px; background: var(--border); }
+/* "Mais opções", só no telefone: os mesmos controles da barra, arrumados como itens do menu. */
+.more-wrap { display: none; }
+.more-btn { width: 40px; justify-content: center; }
+.more-btn svg { display: block; }
+.more-menu .prefs { display: block; height: auto; padding: 0; border: 0; border-radius: 0; color: inherit; }
+.more-menu .prefs-sep { display: none; }
+.more-menu .seg { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 6px; padding: 0 4px 6px; }
+.more-menu .seg-theme { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.more-menu .prefs .m-h { display: block; grid-column: 1 / -1; padding-left: 6px; padding-right: 6px; }
+.more-menu .prefs .m-size { display: block; text-align: center; font-weight: 600; }
+.more-menu .prefs .m-label { display: inline; }
+.topbar .more-menu .seg-btn { width: auto; height: auto; min-height: 36px; gap: 6px; padding: 0 8px; border: 1px solid var(--border); border-radius: 4px; color: var(--ink); font: 400 14px/1 var(--font-ui); }
+.topbar .more-menu .seg-btn:hover { background: var(--hover); }
+.topbar .more-menu #text-down, .topbar .more-menu #text-up { font-weight: 600; }
+:root .topbar .more-menu .seg-btn[data-theme-choice][aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; box-shadow: inset 0 0 0 1px var(--accent); }
+:root .topbar .more-menu .seg-btn[data-theme-choice]::after { display: none; }
+:root[data-text="normal"] .more-menu #text-down, :root[data-text="maior"] .more-menu #text-up { color: var(--control); }
+.more-menu .docs-link, .more-menu .version-tag { display: flex; align-items: center; min-height: 36px; margin: 0; padding: 6px 10px; border: 0; border-radius: 4px; color: var(--ink); font: 400 14px/1.35 var(--font-ui); text-decoration: none; }
+.more-menu .docs-link:hover, .more-menu .version-tag:hover { background: var(--hover); color: var(--ink); }
+.more-menu .docs-link .m-arrow, .more-menu .version-tag .m-arrow { display: inline; margin-left: auto; padding-left: 10px; color: var(--graphite); }
+.more-menu .version-box { display: block; }
+.more-menu .v-short { display: none; }
+.more-menu .version-notice { display: flex; justify-content: flex-start; min-height: 36px; padding: 6px 10px; color: var(--accent); font-size: 13px; white-space: normal; text-align: left; }
+.more-menu .version-notice:hover { color: var(--accent-strong); }
+.more-menu .version-notice .dot { align-self: flex-start; margin-top: 5px; }
+.more-menu .rel-pop { position: static; width: auto; margin: 4px; box-shadow: none; }
+/* Branco no roxo: 7,2:1. A faixa tem 20 px, como a do Swagger; a linha de opinião (28 px) só aparece com
+   data-feedback, que prefs-boot.js põe antes da primeira pintura. */
+.topbar-band { min-height: 20px; background: var(--purple); }
+.fb-line { display: none; }
+:root[data-feedback] .fb-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 0.3em; min-height: 28px; padding: 4px 12px; font-size: 12.5px; line-height: 1.2; color: #ffffff; text-align: center; }
+.fb-link { color: #ffffff; font-weight: 600; text-decoration-color: rgba(255, 255, 255, 0.6); white-space: nowrap; }
+.fb-link:hover { color: #ffffff; text-decoration-color: #ffffff; text-decoration-thickness: 1px; }
+.topbar-band :focus-visible { outline-color: #ffffff; outline-offset: 1px; }
+/* Para caber numa linha: abaixo de 1280 px o aviso mostra o ponto e o número (só o ponto abaixo de 900 px), e
+   com aviso (data-notice-url, do servidor) a documentação já vira "Swagger". */
+@container page (max-width: 1279px) {
+  .brand .rel-words, :root:not([data-notice-url=""]) .topbar-inner > .docs-link .docs-long { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  :root:not([data-notice-url=""]) .topbar-inner > .docs-link .docs-short { display: inline; }
+}
+@container page (max-width: 899px) {
+  .topbar-inner > .docs-link .docs-long, .brand .rel-num { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .topbar-inner > .docs-link .docs-short { display: inline; }
+}
+@container page (max-width: 759px) {
+  .logo { height: 34px; }
+  .brand { margin-right: 20px; gap: 8px; }
+  .docs-link { margin-left: 14px; }
+  .bar-end { gap: 8px; }
+  .prefs .seg-btn { width: 32px; }
+}
+/* De 640 a 759 px tudo fica mais junto, com alvos ainda de 24 px ou mais. */
+@container page (min-width: 640px) and (max-width: 759px) {
+  .logo { height: 30px; }
+  .brand { margin-right: 12px; gap: 6px; }
+  .topbar .guide-open { padding: 0 10px 0 8px; }
+  .docs-link { margin-left: 10px; }
+  .bar-end { padding-left: 8px; }
+  .lang-btn { padding: 0 8px 0 10px; }
+  .prefs .seg-btn { width: 28px; }
+  .prefs-sep { margin: 0 2px; }
+}
+/* Telefone: logo, "Como usar", idioma e "Mais opções", com alvos de 36 px. */
+@container page (max-width: 639px) {
+  .topbar-inner { height: 56px; }
+  .brand { margin-right: 12px; }
+  .brand .version-box, .topbar-inner > .docs-link, .bar-end > .prefs { display: none; }
+  .more-wrap { display: flex; }
+  .topbar .guide-open { height: 36px; }
+  .bar-end { padding-left: 6px; gap: 6px; }
+  .lang-btn { padding: 0 8px 0 10px; }
+}
+@container page (max-width: 399px) {
+  .logo { height: 30px; }
+  .brand { margin-right: 10px; }
+  .topbar .guide-open { padding: 0 10px 0 8px; }
+  .fb-line { font-size: 12px; padding-left: 8px; padding-right: 8px; }
+}
+/* Abaixo de 360 px "Como usar" fica só com o ícone. */
+@container page (max-width: 359px) {
+  .topbar .guide-open { width: 36px; padding: 0; justify-content: center; }
+  .guide-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .brand { margin-right: 8px; }
+}
+/* Etiqueta de pré-release (v3.4.0-beta.2) com aviso de versão nova: o aviso já é só o ponto abaixo de 900 px, e
+   a linha ainda passava até 19 px de 640 a 658 px e até 33 px de 760 a 793 px. Só nesse estado, a forma do
+   telefone ("Mais opções") vale até 679 px e a barra junta de 640 a 759 px vale até 799 px; todos os rótulos
+   ficam. placeBarItems segue o CSS (o botão "Mais opções" à vista). */
+@container page (min-width: 640px) and (max-width: 679px) {
+  :root:not([data-notice-url=""])[data-version*="-"] .topbar-inner { height: 56px; }
+  :root:not([data-notice-url=""])[data-version*="-"] .brand .version-box,
+  :root:not([data-notice-url=""])[data-version*="-"] .topbar-inner > .docs-link,
+  :root:not([data-notice-url=""])[data-version*="-"] .bar-end > .prefs { display: none; }
+  :root:not([data-notice-url=""])[data-version*="-"] .more-wrap { display: flex; }
+  :root:not([data-notice-url=""])[data-version*="-"] .topbar .guide-open { height: 36px; }
+  :root:not([data-notice-url=""])[data-version*="-"] .bar-end { padding-left: 6px; gap: 6px; }
+}
+@container page (min-width: 760px) and (max-width: 799px) {
+  :root:not([data-notice-url=""])[data-version*="-"] .logo { height: 30px; }
+  :root:not([data-notice-url=""])[data-version*="-"] .brand { margin-right: 12px; gap: 6px; }
+  :root:not([data-notice-url=""])[data-version*="-"] .topbar .guide-open { padding: 0 10px 0 8px; }
+  :root:not([data-notice-url=""])[data-version*="-"] .topbar-inner > .docs-link { margin-left: 10px; }
+  :root:not([data-notice-url=""])[data-version*="-"] .bar-end { gap: 8px; padding-left: 8px; }
+  :root:not([data-notice-url=""])[data-version*="-"] .lang-btn { padding: 0 8px 0 10px; }
+  :root:not([data-notice-url=""])[data-version*="-"] .prefs .seg-btn { width: 28px; }
+  :root:not([data-notice-url=""])[data-version*="-"] .prefs-sep { margin: 0 2px; }
+}
+
