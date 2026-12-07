@@ -24,38 +24,31 @@
 }
 
 :root {
-  --bar-bg: #000000;
-  --bar-fg: #ffffff;
-  --bar-muted: #b9bcc4;
-  --purple: #7900e2;
-  --purple-deep: #5e00b0;
-  --canvas: #eceef1;
-  --surface: #ffffff;
-  --ink: #3b4151;
-  --graphite: #5d6270;
-  --border: #d6d9de;
+  /* As cores comuns vêm de /lab/assets/base.css, com o tema escuro; aqui só as próprias dos gráficos. */
   --grid: #e7e9ed;
-  --ok: #156b2f;
-  --warn: #a15c00;
-  --fail: #c4231c;
   --info: #1f5fbf;
   --teal: #0b7a75;
+  --serie: #7900e2;
+}
+:root[data-theme="dark"] {
+  --purple-deep: #c39bff;
+  --grid: #2a2d34;
+  --info: #7fb0ff;
+  --teal: #4fd1c5;
+  --serie: #c39bff;
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--canvas); color: var(--ink); font: 15px/1.45 "Open Sans", system-ui, sans-serif; }
+body { margin: 0; background: var(--canvas); color: var(--ink); font: .9375rem/1.45 "Open Sans", system-ui, sans-serif; }
 a { color: var(--purple-deep); }
 
-.topo { background: var(--bar-bg); color: var(--bar-fg); display: flex; align-items: center; gap: 1rem; padding: .55rem 1.2rem; }
-.topo .logo { display: inline-flex; }
-.topo .versao { color: var(--bar-muted); font-size: .85rem; }
-.topo .voltar { color: var(--bar-fg); font-size: .9rem; }
-.topo .espaco { flex: 1; }
-.topo select { background: #1b1b1b; color: #fff; border: 1px solid #444; border-radius: 4px; padding: .2rem .4rem; font: inherit; font-size: .85rem; }
+/* A página atual na barra: sem sublinhado, como um rótulo e não um link. */
+.topbar .docs-link.atual { text-decoration: none; box-shadow: inset 0 -2px 0 var(--bar-fg); }
+.logo-link { display: block; }
 
-.faixa { background: var(--purple); color: #fff; padding: .9rem 1.2rem; }
+.faixa { padding: 1rem 1.2rem .2rem; }
 .faixa h1 { margin: 0 0 .2rem; font: 600 1.35rem "Titillium Web", sans-serif; }
-.faixa p { margin: 0; opacity: .92; max-width: 80ch; }
+.faixa p { margin: 0; color: var(--graphite); max-width: 80ch; }
 
 /* Presa no topo ao rolar: a janela e o Pausar ficam à mão em qualquer ponto da página. */
 .controles {
@@ -63,11 +56,11 @@ a { color: var(--purple-deep); }
   padding: .6rem 1.2rem; background: color-mix(in srgb, var(--canvas) 92%, transparent); backdrop-filter: blur(4px);
   border-bottom: 1px solid var(--border);
 }
-.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--surface); }
-.seg button { border: 0; background: none; padding: .35rem .8rem; font: inherit; color: var(--ink); cursor: pointer; }
-.seg button + button { border-left: 1px solid var(--border); }
-.seg button[aria-pressed="true"] { background: var(--purple); color: #fff; }
-.seg button:focus-visible { outline: 2px solid var(--purple); outline-offset: -2px; }
+.alternar { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; background: var(--surface); }
+.alternar button { border: 0; background: none; padding: .35rem .8rem; font: inherit; color: var(--ink); cursor: pointer; }
+.alternar button + button { border-left: 1px solid var(--border); }
+.alternar button[aria-pressed="true"] { background: var(--purple); color: #fff; }
+.alternar button:focus-visible { outline: 2px solid var(--purple); outline-offset: -2px; }
 .ao-vivo { display: inline-flex; align-items: center; gap: .4rem; color: var(--graphite); font-size: .9rem; }
 .ponto { width: .55rem; height: .55rem; border-radius: 50%; background: var(--ok); animation: pulsar 1s infinite; }
 .ao-vivo.pausado .ponto { background: var(--graphite); animation: none; }
@@ -122,7 +115,7 @@ a { color: var(--purple-deep); }
 /* Painel do limite de requisições: fica fora da área redesenhada a cada segundo, para não apagar o que se digita. */
 .painel h3 { justify-content: flex-start; }
 .estado { margin-left: auto; font-size: .75rem; font-weight: 600; border-radius: 999px; padding: .05rem .55rem; }
-.estado.ligado { background: #e3f1e7; color: var(--ok); }
+.estado.ligado { background: var(--ok-tint); color: var(--ok); }
 .estado.desligado { background: var(--canvas); color: var(--graphite); }
 .interruptor { display: flex; align-items: center; gap: .5rem; font-size: .9rem; cursor: pointer; }
 .interruptor input { width: 1.1rem; height: 1.1rem; accent-color: var(--purple); }
@@ -138,3 +131,9 @@ a { color: var(--purple-deep); }
 .painel .resumo { margin: 0; font-size: .85rem; }
 .painel .rotulo { margin: .2rem 0 0; font-size: .8rem; color: var(--graphite); }
 .cli { display: block; background: #1e1e1e; color: #f3f3f3; border-radius: 4px; padding: .45rem .6rem; font: .8rem "Source Code Pro", monospace; overflow-wrap: anywhere; }
+
+/* Telefone: a página inicial leva versão, links e preferências para "Mais opções" (app.js). Aqui ficam a marca e
+   o idioma; o logo leva à página inicial. */
+@media (max-width: 759px) {
+  .topbar .version-box, .topbar .prefs, .topbar .docs-link { display: none; }
+}

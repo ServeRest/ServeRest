@@ -131,8 +131,20 @@ function paginaPronta (language, notice) {
   return paginasProntas.get(chave)
 }
 
+// Os valores da barra do topo para outra página que a reaproveita (a de status): textos, bandeiras, o script das
+// preferências e a versão.
+function valoresDaBarra (language, pageVersion) {
+  const valores = valuesByLanguage[language]
+  return {
+    ...valores,
+    version: escapeHtml(pageVersion),
+    'topbar.version': valores['lab.topbar.version'].replace('{version}', () => escapeHtml(pageVersion))
+  }
+}
+
 module.exports = {
   LAB_ASSETS_DIR,
+  valoresDaBarra,
   paginaPronta,
   renderLabPage,
   renderTemplate
