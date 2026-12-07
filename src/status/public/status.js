@@ -92,13 +92,17 @@
   const grupo = (titulo, descricao, cartoes) => `<section class="grupo"><h2>${escapar(titulo)}</h2><p>${escapar(descricao)}</p><div class="grade">${cartoes.join('')}</div></section>`
 
   // ---------- montagem ----------
-  // As caixas "O que observar" são redesenhadas a cada segundo; quais estão abertas sobrevive à troca.
+  // As caixas "O que observar" são redesenhadas a cada segundo; quais estão abertas e qual tem o foco do teclado
+  // sobrevivem à troca.
   const abertos = new Set()
+  let comFoco = -1
   function lembrarAbertos () {
     document.querySelectorAll('details').forEach((d, i) => { if (d.open) abertos.add(i); else abertos.delete(i) })
+    comFoco = [...document.querySelectorAll('summary')].indexOf(document.activeElement)
   }
   function reabrir () {
     document.querySelectorAll('details').forEach((d, i) => { if (abertos.has(i)) d.open = true })
+    if (comFoco >= 0) document.querySelectorAll('summary')[comFoco].focus({ preventScroll: true })
   }
 
   function desenhar ({ pontos, servidor }) {
@@ -243,21 +247,44 @@
     $('ao-vivo-texto').textContent = t(`live_${janela}`).replace('{window}', rotulo)
   }
 
-  async function consultar () {
-    if (pausado) return
+  // Uma consulta por vez: com o servidor saturado, a resposta demora mais de 1 s e consultas sobrepostas só somariam
+  // carga e chegariam fora de ordem. O tique do timer que encontra uma em andamento é descartado; um clique fica
+  // guardado e roda quando ela termina. A consulta avulsa traz a janela escolhida durante a pausa, sem retomar.
+  let emAndamento = false
+  let guardada = null
+  async function consultar ({ avulsa = false, insistir = false } = {}) {
+    if (pausado && !avulsa) return
+    if (emAndamento) {
+      if (insistir) guardada = { avulsa, insistir }
+      return
+    }
+    emAndamento = true
     const pedida = janela
+    const valeAinda = () => pedida === janela && (avulsa || !pausado)
     try {
       const resposta = await fetch(`/status/dados?janela=${pedida}`, { cache: 'no-store' })
       if (!resposta.ok) throw new Error(String(resposta.status))
       const dados = await resposta.json()
-      if (pedida !== janela || pausado) return
-      ultimaResposta = dados
-      $('ao-vivo').classList.remove('sem-conexao')
-      textoAoVivo()
-      desenhar(dados)
+      if (valeAinda()) {
+        ultimaResposta = dados
+        if (!pausado) {
+          $('ao-vivo').classList.remove('sem-conexao')
+          textoAoVivo()
+        }
+        desenhar(dados)
+      }
     } catch {
-      $('ao-vivo').classList.add('sem-conexao')
-      $('ao-vivo-texto').textContent = t('offline')
+      if (valeAinda() && !pausado) {
+        $('ao-vivo').classList.add('sem-conexao')
+        $('ao-vivo-texto').textContent = t('offline')
+      }
+    } finally {
+      emAndamento = false
+      if (guardada) {
+        const proxima = guardada
+        guardada = null
+        consultar(proxima)
+      }
     }
   }
 
@@ -266,8 +293,8 @@
     if (!botao) return
     janela = Number(botao.dataset.janela)
     document.querySelectorAll('#janela button').forEach(b => b.setAttribute('aria-pressed', String(b === botao)))
-    textoAoVivo()
-    consultar()
+    if (!pausado) textoAoVivo()
+    consultar({ avulsa: pausado, insistir: true })
   })
   $('pausar').addEventListener('click', () => {
     pausado = !pausado
@@ -275,7 +302,7 @@
     $('pausar').textContent = pausado ? t('resume') : t('pause')
     $('ao-vivo').classList.toggle('pausado', pausado)
     if (pausado) $('ao-vivo-texto').textContent = t('paused')
-    else consultar()
+    else consultar({ insistir: true })
   })
   $('idioma').addEventListener('change', evento => {
     const url = new URL(location.href)

@@ -10,9 +10,12 @@ const { version } = require('../../../package.json')
 
 const ultimoPonto = dados => dados.pontos[dados.pontos.length - 1]
 
-// Um app só com o coletor e rotas que respondem o que o teste pede, para cada faixa de status e cada tempo.
+// Um app só com o coletor e rotas que respondem o que o teste pede, para cada faixa de status e cada tempo. O relógio
+// anda 1 s por amostra, então as taxas por segundo saem iguais às contagens.
 function appDeTeste (opcoes = {}) {
-  const meu = criarColetor({ versao: '0.0.0', contarRegistros: () => ({ usuarios: 3, produtos: 2, carrinhos: 1 }), ...opcoes })
+  let instante = 0
+  const relogio = () => (instante += 1000)
+  const meu = criarColetor({ versao: '0.0.0', contarRegistros: () => ({ usuarios: 3, produtos: 2, carrinhos: 1 }), relogio, ...opcoes })
   const app = express()
   app.use(meu.middleware)
   app.get('/status/dados', (req, res) => res.json(meu.dados(1)))
@@ -78,7 +81,10 @@ describe('/status/dados GET', () => {
     await request.get('/status').expect(200)
     coletor.amostrar()
     const ponto = ultimoPonto((await request.get('/status/dados').expect(200)).body)
-    expect(ponto).to.include({ rps: 3, s2xx: 1, s3xx: 1, s4xx: 1, s5xx: 0 })
+    // As duas amostras ficam a milissegundos uma da outra: as taxas saem altas, mas na proporção das requisições.
+    expect(ponto.duracao).to.be.above(0)
+    expect(ponto.s5xx).to.equal(0)
+    for (const faixa of ['s2xx', 's3xx', 's4xx']) expect(ponto[faixa] * 3, faixa).to.be.closeTo(ponto.rps, 0.05)
     expect(ponto.bytes).to.be.above(0)
     expect(ponto.usuarios).to.be.a('number')
     expect(ponto.produtos).to.be.a('number')
@@ -102,6 +108,15 @@ describe('coletor da página de status', () => {
     const ponto = ultimoPonto(meu.dados(1))
     expect(ponto).to.include({ rps: 5, s2xx: 1, s3xx: 1, s4xx: 1, s5xx: 2, usuarios: 3, produtos: 2, carrinhos: 1 })
     expect(ponto.bytes).to.equal(4) // 'x' em 302, 404, 500 e 503; o 204 sai sem corpo
+    expect(ponto.duracao).to.equal(1)
+  })
+
+  it('conta a resposta a um HEAD sem somar os bytes do corpo que ela não envia', async () => {
+    const { meu, http } = appDeTeste()
+    meu.amostrar()
+    await http.head('/codigo/200').expect(200)
+    meu.amostrar()
+    expect(ultimoPonto(meu.dados(1))).to.include({ rps: 1, s2xx: 1, bytes: 0 })
   })
 
   it('tira da contagem em andamento a requisição cuja conexão cai antes da resposta, sem contá-la como resposta', async () => {
@@ -135,9 +150,8 @@ describe('coletor da página de status', () => {
     meu.amostrar()
     await Promise.all([http.get('/espera/200'), http.get('/espera/200')])
     meu.amostrar()
-    const ponto = ultimoPonto(meu.dados(1))
-    expect(ponto.emAndamento).to.be.above(0.5)
-    expect(ponto.emAndamento).to.be.at.most(2)
+    // Duas requisições de cerca de 200 ms num segundo: em média, 0,4 em andamento.
+    expect(ultimoPonto(meu.dados(1)).emAndamento).to.be.within(0.35, 0.7)
   })
 
   it('zera o tráfego sem requisições e guarda só os últimos 60 pontos', () => {
@@ -158,7 +172,7 @@ describe('coletor da página de status', () => {
     expect(dados.janela).to.equal(5)
     expect(dados.pontos).to.have.length(1)
     const ponto = ultimoPonto(dados)
-    expect(ponto).to.include({ rps: 1, s2xx: 0.8, s5xx: 0.2 })
+    expect(ponto).to.include({ duracao: 5, rps: 1, s2xx: 0.8, s5xx: 0.2 })
     expect(ponto.atrasoMaximo).to.be.at.least(ponto.atrasoMedio)
     for (const janela of JANELAS) expect(meu.dados(janela).janela).to.equal(janela)
     expect(meu.dados(15).pontos).to.have.length(0)
