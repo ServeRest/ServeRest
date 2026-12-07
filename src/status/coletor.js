@@ -44,7 +44,8 @@ function ehRotaDaPagina (caminho) {
   return caminho === '/status' || caminho.startsWith('/status/')
 }
 
-function criarColetor ({ contarRegistros, versao, limiteDeRequisicoes = () => null }) {
+// relogio marca o início e o fim de cada amostra; os testes trocam por um relógio que anda 1 s por amostra.
+function criarColetor ({ contarRegistros, versao, limiteDeRequisicoes = () => null, relogio = () => performance.now() }) {
   let emAndamento = 0
   // Área sob a curva de requisições em andamento: dividida pelo tempo, dá a média do segundo. Uma leitura
   // instantânea cairia sempre no momento em que o timer consegue rodar, quando o servidor está menos ocupado.
@@ -64,7 +65,7 @@ function criarColetor ({ contarRegistros, versao, limiteDeRequisicoes = () => nu
   })
   let cpuAnterior = process.cpuUsage()
   let eluAnterior = performance.eventLoopUtilization()
-  let instanteAnterior = performance.now()
+  let instanteAnterior = relogio()
   let amostrador = null
 
   function acumularEmAndamento (agora) {
@@ -91,7 +92,8 @@ function criarColetor ({ contarRegistros, versao, limiteDeRequisicoes = () => nu
       const ms = performance.now() - inicio
       trafego.requisicoes++
       trafego[`s${Math.floor(res.statusCode / 100)}xx`]++
-      trafego.bytes += Number(res.getHeader('content-length')) || 0
+      // A resposta a um HEAD leva o Content-Length do GET, mas não envia o corpo.
+      if (req.method !== 'HEAD') trafego.bytes += Number(res.getHeader('content-length')) || 0
       trafego.somaMs += ms
       trafego.maxMs = Math.max(trafego.maxMs, ms)
       trafego.faixas[FAIXAS_MS.findIndex(limite => ms <= limite)]++
@@ -101,9 +103,10 @@ function criarColetor ({ contarRegistros, versao, limiteDeRequisicoes = () => nu
   }
 
   function pontoDoSegundo () {
-    const agora = performance.now()
-    const decorridoMs = agora - instanteAnterior
-    acumularEmAndamento(agora)
+    acumularEmAndamento(performance.now())
+    // Sob carga o timer atrasa e a amostra passa de 1 s; as taxas são divididas pela duração real.
+    const fim = relogio()
+    const decorridoMs = fim - instanteAnterior
     const cpu = process.cpuUsage(cpuAnterior)
     const elu = performance.eventLoopUtilization(eluAnterior)
     const memoria = process.memoryUsage()
@@ -112,6 +115,7 @@ function criarColetor ({ contarRegistros, versao, limiteDeRequisicoes = () => nu
     const atrasoMaximo = atrasoDoEventLoop.count ? atrasoDoEventLoop.max / 1e6 : RESOLUCAO_DO_EVENT_LOOP_MS
     const ponto = {
       t: Date.now(),
+      segundos: decorridoMs / 1000,
       trafego,
       emAndamento: areaEmAndamento / decorridoMs,
       cpu: (cpu.user + cpu.system) / 1000 / decorridoMs * 100,
@@ -135,16 +139,18 @@ function criarColetor ({ contarRegistros, versao, limiteDeRequisicoes = () => nu
     atrasoDoEventLoop.reset()
     cpuAnterior = process.cpuUsage()
     eluAnterior = performance.eventLoopUtilization()
-    instanteAnterior = agora
+    instanteAnterior = fim
     return ponto
   }
 
   // Junta os segundos de uma janela num ponto só: o tráfego soma (os percentis saem do histograma somado),
   // as medidas do processo viram média, os máximos ficam máximos e as contagens de registros ficam com o último valor.
+  // GC e tráfego somam com a duração das amostras; a resposta divide um pela outra.
   function juntar (segundos) {
     const trafegoTotal = trafegoVazio()
     segundos.forEach(segundo => somarTrafego(trafegoTotal, segundo.trafego))
-    const media = campo => segundos.reduce((soma, segundo) => soma + segundo[campo], 0) / segundos.length
+    const soma = campo => segundos.reduce((total, segundo) => total + segundo[campo], 0)
+    const media = campo => soma(campo) / segundos.length
     const ultimo = segundos[segundos.length - 1]
     return {
       ...ultimo,
@@ -156,9 +162,9 @@ function criarColetor ({ contarRegistros, versao, limiteDeRequisicoes = () => nu
       atrasoMaximo: Math.max(...segundos.map(segundo => segundo.atrasoMaximo)),
       rss: media('rss'),
       heap: media('heap'),
-      gcMs: media('gcMs'),
-      gcPausas: media('gcPausas'),
-      segundos: segundos.length
+      gcMs: soma('gcMs'),
+      gcPausas: soma('gcPausas'),
+      segundos: soma('segundos')
     }
   }
 
@@ -169,7 +175,7 @@ function criarColetor ({ contarRegistros, versao, limiteDeRequisicoes = () => nu
   }
 
   function amostrar () {
-    const ponto = { ...pontoDoSegundo(), segundos: 1 }
+    const ponto = pontoDoSegundo()
     guardar(1, ponto)
     for (const janela of JANELAS.slice(1)) {
       const segundos = pendentes.get(janela)
@@ -186,6 +192,7 @@ function criarColetor ({ contarRegistros, versao, limiteDeRequisicoes = () => nu
     const porSegundo = valor => arredondar(valor / segundos)
     return {
       t: ponto.t,
+      duracao: Math.round(segundos * 1000) / 1000, // em segundos, com precisão de milissegundo
       rps: porSegundo(tr.requisicoes),
       emAndamento: arredondar(ponto.emAndamento),
       tempoMedio: tr.requisicoes ? arredondar(tr.somaMs / tr.requisicoes) : 0,
@@ -204,8 +211,8 @@ function criarColetor ({ contarRegistros, versao, limiteDeRequisicoes = () => nu
       atrasoMaximo: arredondar(ponto.atrasoMaximo),
       rss: arredondar(ponto.rss),
       heap: arredondar(ponto.heap),
-      gcMs: arredondar(ponto.gcMs),
-      gcPausas: arredondar(ponto.gcPausas),
+      gcMs: porSegundo(ponto.gcMs),
+      gcPausas: porSegundo(ponto.gcPausas),
       usuarios: ponto.usuarios,
       produtos: ponto.produtos,
       carrinhos: ponto.carrinhos,
