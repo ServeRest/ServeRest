@@ -361,7 +361,6 @@
       if (!resposta.ok) throw new Error(String(resposta.status))
       const dados = await resposta.json()
       receberLimite(dados.servidor.limiteDeRequisicoes, consultadoEm)
-      barra.pintarBolinha(dados.pontos)
       if (valeAinda()) {
         ultimaResposta = dados
         if (!pausado) {
@@ -402,18 +401,16 @@
     else consultar({ insistir: true })
   })
   // ---------- barra do topo (a mesma da página inicial, barra.js) ----------
-  // Esta página já consulta os dados a cada segundo: ela mesma pinta a bolinha da aba.
   const versao = document.documentElement.getAttribute('data-version')
   $('version').href = `https://github.com/ServeRest/ServeRest/releases/tag/v${versao}`
   let anuncio = null
-  const barra = window.ServeRestBarra.iniciar({
+  window.ServeRestBarra.iniciar({
     t: chave => T[chave],
     announce: mensagem => {
       $('anuncio').textContent = ''
       clearTimeout(anuncio)
       anuncio = setTimeout(() => { $('anuncio').textContent = mensagem }, 30)
-    },
-    trafegoProprio: true
+    }
   })
 
   textoAoVivo()

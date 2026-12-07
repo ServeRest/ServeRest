@@ -676,8 +676,6 @@ module.exports = {
   'lab.topbar.status_erro': 'respuestas 5xx: error del servidor',
   'lab.topbar.status': 'Estado del servidor',
   'status.page_title': 'Estado del servidor',
-  'status.back': 'Página inicial',
-  'status.language': 'Idioma de la página',
   'status.title': 'Estado del servidor',
   'status.intro': 'Ejecuta una prueba de carga (k6, JMeter, autocannon) contra este ServeRest y mira cómo reacciona. Los gráficos de Tráfico muestran lo que siente el cliente; los de Proceso Node, por qué el servidor se comporta así.',
   'status.window': 'Ventana de cada punto',
