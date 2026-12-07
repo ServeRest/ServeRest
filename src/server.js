@@ -118,6 +118,7 @@ server.listen(port, async () => {
   if (aplicacaoExecutandoLocalmente()) {
     console.log(colors.white.bold('Teste o funcionamento acessando'), colors.yellow.bold(`http://localhost:${port}/usuarios`), colors.white.bold('no navegador\n'))
     console.log(colors.white.bold('Quer saber as rotas disponíveis e como utilizá-las? Acesse'), colors.yellow.bold(`http://localhost:${port}`))
+    console.log(colors.white.bold('Vai fazer teste de carga? Acompanhe o servidor em'), colors.yellow.bold(`http://localhost:${port}/status`))
     if (formaDeExecucao() === 'npm') {
       console.log(colors.white.bold('Quer alterar porta de execução, timeout do token, etc? Execute'), colors.yellow.bold('npx serverest --help'))
     } else if (formaDeExecucao() === 'docker') {

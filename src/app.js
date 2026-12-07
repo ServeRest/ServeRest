@@ -73,6 +73,15 @@ app.set('json spaces', 4)
 // o Express passaria a ler o primeiro endereço do X-Forwarded-For, que o próprio cliente
 // pode forjar, então o número de saltos precisa ser explícito.
 app.set('trust proxy', 1)
+// A página de status só existe quando o ServeRest roda na máquina de quem estuda (npm ou Docker). O coletor vem antes
+// de tudo para medir todas as requisições, inclusive as barradas com 429.
+/* istanbul ignore next */
+const paginaDeStatus = aplicacaoExecutandoLocalmente() ? require('./status') : null
+/* istanbul ignore else */
+if (paginaDeStatus) {
+  app.use(paginaDeStatus.coletor.middleware)
+  paginaDeStatus.coletor.iniciar()
+}
 // A API devolve e-mails e senhas da sandbox, e o Googlebot já pediu o /usuarios. Vem antes de tudo para
 // valer também nos erros do body e no 429; a página inicial e os assets do Swagger seguem indexáveis.
 app.use([...ROTAS_DA_API, '/swagger.json'], (req, res, next) => {
@@ -107,9 +116,9 @@ if (!conf.semHeaderDeSeguranca) {
   })
 }
 
-/* istanbul ignore next */
-if (aplicacaoExecutandoLocalmente() && !ehAmbienteDeTestes) {
-  app.use(require('express-status-monitor')({ title: 'ServeRest Status' }))
+/* istanbul ignore else */
+if (paginaDeStatus) {
+  app.use(paginaDeStatus.rotasDoStatus(idiomaDaRequisicao))
 }
 
 const currentUrl = urlDoAmbiente()

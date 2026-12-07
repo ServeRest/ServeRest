@@ -866,15 +866,17 @@
     // pode já ter escondido o controle e mandado o foco ao body: vale o último foco (lastFocus, como em
     // placeSide).
     const focused = document.activeElement === document.body && lastFocus && lastFocus.isConnected ? lastFocus : document.activeElement
-    const moved = ['prefs', 'docs-link', 'version-box', 'more-menu'].some(id => $(id).contains(focused)) ? focused : null
+    // O link do status só existe quando o ServeRest roda localmente; ele acompanha o da documentação.
+    const statusLink = $('status-link')
+    const moved = ['prefs', 'docs-link', 'version-box', 'more-menu'].some(id => $(id).contains(focused)) || (statusLink && statusLink.contains(focused)) ? focused : null
     closeMenu(false)
     closeRelease(false)
     if (phone) {
       $('more-sep').before($('prefs'))
-      $('more-menu').append($('docs-link'), $('version-box'))
+      $('more-menu').append(...[$('docs-link'), statusLink, $('version-box')].filter(Boolean))
     } else {
       $('brand').append($('version-box'))
-      $('guide-open').after($('docs-link'))
+      $('guide-open').after(...[$('docs-link'), statusLink].filter(Boolean))
       $('lang-btn').parentNode.after($('prefs'))
     }
     if (!moved || document.activeElement === moved) return

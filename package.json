@@ -58,7 +58,6 @@
     "express": "^4.18.2",
     "express-async-errors": "^3.1.1",
     "express-ipfilter": "^1.4.0",
-    "express-status-monitor": "1.3.4",
     "express-validation": "^4.1.1",
     "jsonwebtoken": "^9.0.3",
     "moesif-nodejs": "^3.11.0",

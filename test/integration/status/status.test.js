@@ -1,0 +1,209 @@
+const { expect } = require('chai')
+const express = require('express')
+const supertest = require('supertest')
+
+const { coletor } = require('../../../src/status')
+const { criarColetor, FAIXAS_MS, JANELAS, PONTOS, ehRotaDaPagina } = require('../../../src/status/coletor')
+const ptBr = require('../../../src/swagger/translations/pt-BR')
+const en = require('../../../src/swagger/translations/en')
+const { version } = require('../../../package.json')
+
+const ultimoPonto = dados => dados.pontos[dados.pontos.length - 1]
+
+// Um app só com o coletor e rotas que respondem o que o teste pede, para cada faixa de status e cada tempo.
+function appDeTeste (opcoes = {}) {
+  const meu = criarColetor({ versao: '0.0.0', contarRegistros: () => ({ usuarios: 3, produtos: 2, carrinhos: 1 }), ...opcoes })
+  const app = express()
+  app.use(meu.middleware)
+  app.get('/status/dados', (req, res) => res.json(meu.dados(1)))
+  app.get('/codigo/:codigo', (req, res) => res.status(Number(req.params.codigo)).send('x'))
+  app.get('/espera/:ms', (req, res) => setTimeout(() => res.send('ok'), Number(req.params.ms)))
+  app.get('/sem-resposta', (req, res) => { req.socket.destroy() })
+  return { meu, http: supertest(app) }
+}
+
+describe('/status GET (página de status)', () => {
+  it('retorna a página em pt-BR por padrão, sem cache, com os textos e os assets da versão', async () => {
+    const res = await request.get('/status').expect(200)
+    expect(res.headers['content-type']).to.match(/text\/html/)
+    expect(res.headers['cache-control']).to.equal('no-cache, max-age=0')
+    expect(res.text).to.include('<html lang="pt-BR">')
+    expect(res.text).to.include(`<h1>${ptBr['status.title']}</h1>`)
+    expect(res.text).to.include(`/status/assets/status.js?v=${version}`)
+    expect(res.text).to.include('<option value="pt-BR" selected>')
+    const textos = JSON.parse(/<script type="application\/json" id="textos">([\s\S]*?)<\/script>/.exec(res.text)[1])
+    expect(textos['status.live_60']).to.equal(ptBr['status.live_60'])
+    expect(Object.keys(textos).every(chave => chave.startsWith('status.'))).to.equal(true)
+  })
+
+  it('retorna a página no idioma pedido e volta ao pt-BR com idioma desconhecido', async () => {
+    const emIngles = await request.get('/status?lang=en').expect(200)
+    expect(emIngles.text).to.include('<html lang="en">')
+    expect(emIngles.text).to.include(`<h1>${en['status.title']}</h1>`)
+    expect(emIngles.text).to.include('<option value="en" selected>')
+    const desconhecido = await request.get('/status?lang=xx').expect(200)
+    expect(desconhecido.text).to.include('<html lang="pt-BR">')
+  })
+
+  it('serve o JS e o CSS da página', async () => {
+    await request.get('/status/assets/status.js').expect(200).expect('content-type', /javascript/)
+    await request.get('/status/assets/status.css').expect(200).expect('content-type', /text\/css/)
+  })
+})
+
+describe('/status/dados GET', () => {
+  it('retorna a janela de 1 s com os dados do servidor quando a janela pedida não existe', async () => {
+    coletor.amostrar()
+    const res = await request.get('/status/dados?janela=7').expect(200)
+    expect(res.headers['cache-control']).to.equal('no-store')
+    expect(res.body.janela).to.equal(1)
+    expect(res.body.pontos.length).to.be.within(1, PONTOS)
+    expect(res.body.servidor).to.include({ versao: version, node: process.version, limiteDeRequisicoes: null })
+    expect(res.body.servidor.cpus).to.be.above(0)
+    expect(res.body.servidor.memoriaTotal).to.be.above(0)
+    expect(res.body.servidor.noAr).to.be.at.least(0)
+  })
+
+  it('conta as requisições da API e deixa de fora as da própria página', async () => {
+    coletor.amostrar()
+    await request.get('/usuarios').expect(200)
+    await request.get('/rota-que-nao-existe').expect(405)
+    await request.get('/index.html').expect(301)
+    await request.get('/status/dados').expect(200)
+    await request.get('/status').expect(200)
+    coletor.amostrar()
+    const ponto = ultimoPonto((await request.get('/status/dados').expect(200)).body)
+    expect(ponto).to.include({ rps: 3, s2xx: 1, s3xx: 1, s4xx: 1, s5xx: 0 })
+    expect(ponto.bytes).to.be.above(0)
+    expect(ponto.usuarios).to.be.a('number')
+    expect(ponto.produtos).to.be.a('number')
+    expect(ponto.carrinhos).to.be.a('number')
+    for (const campo of ['cpu', 'elu', 'atrasoMedio', 'atrasoMaximo', 'rss', 'heap', 'gcMs', 'gcPausas', 'load1', 'load5', 'load15']) {
+      expect(ponto[campo], campo).to.be.a('number').and.at.least(0)
+    }
+  })
+})
+
+describe('coletor da página de status', () => {
+  it('separa as respostas por faixa de status, inclusive 5xx, e soma os bytes', async () => {
+    const { meu, http } = appDeTeste()
+    meu.amostrar()
+    await http.get('/codigo/204')
+    await http.get('/codigo/302')
+    await http.get('/codigo/404')
+    await http.get('/codigo/500')
+    await http.get('/codigo/503')
+    meu.amostrar()
+    const ponto = ultimoPonto(meu.dados(1))
+    expect(ponto).to.include({ rps: 5, s2xx: 1, s3xx: 1, s4xx: 1, s5xx: 2, usuarios: 3, produtos: 2, carrinhos: 1 })
+    expect(ponto.bytes).to.equal(4) // 'x' em 302, 404, 500 e 503; o 204 sai sem corpo
+  })
+
+  it('tira da contagem em andamento a requisição cuja conexão cai antes da resposta, sem contá-la como resposta', async () => {
+    const { meu, http } = appDeTeste()
+    meu.amostrar()
+    await http.get('/sem-resposta').catch(() => null)
+    await new Promise(resolve => setImmediate(resolve))
+    meu.amostrar()
+    expect(ultimoPonto(meu.dados(1))).to.include({ rps: 0, s2xx: 0 })
+    meu.amostrar()
+    expect(ultimoPonto(meu.dados(1)).emAndamento).to.equal(0)
+  })
+
+  it('calcula p50, p95, p99, média e máximo pelo histograma de faixas fixas', async () => {
+    const { meu, http } = appDeTeste()
+    meu.amostrar()
+    await Promise.all([...Array(19)].map(() => http.get('/espera/0')))
+    await http.get('/espera/80') // o timer pode disparar um pouco antes do tempo pedido; 80 ms deixa folga acima de 60
+    meu.amostrar()
+    const ponto = ultimoPonto(meu.dados(1))
+    expect(ponto.p50).to.be.at.most(FAIXAS_MS[FAIXAS_MS.indexOf(20)])
+    expect(ponto.p95).to.be.below(60)
+    expect(ponto.p99).to.be.at.least(60)
+    expect(ponto.p99).to.be.at.most(ponto.max)
+    expect(ponto.max).to.be.at.least(60)
+    expect(ponto.tempoMedio).to.be.above(0)
+  })
+
+  it('mede as requisições em andamento como média do segundo', async () => {
+    const { meu, http } = appDeTeste()
+    meu.amostrar()
+    await Promise.all([http.get('/espera/200'), http.get('/espera/200')])
+    meu.amostrar()
+    const ponto = ultimoPonto(meu.dados(1))
+    expect(ponto.emAndamento).to.be.above(0.5)
+    expect(ponto.emAndamento).to.be.at.most(2)
+  })
+
+  it('zera o tráfego sem requisições e guarda só os últimos 60 pontos', () => {
+    const { meu } = appDeTeste()
+    for (let i = 0; i < PONTOS + 5; i++) meu.amostrar()
+    const dados = meu.dados(1)
+    expect(dados.pontos).to.have.length(PONTOS)
+    expect(ultimoPonto(dados)).to.include({ rps: 0, p50: 0, p95: 0, p99: 0, max: 0, tempoMedio: 0 })
+  })
+
+  it('junta os segundos de cada janela: soma o tráfego, faz a média do processo e mantém o máximo', async () => {
+    const { meu, http } = appDeTeste()
+    for (let segundo = 0; segundo < 5; segundo++) {
+      await http.get(segundo === 4 ? '/codigo/500' : '/codigo/200')
+      meu.amostrar()
+    }
+    const dados = meu.dados(5)
+    expect(dados.janela).to.equal(5)
+    expect(dados.pontos).to.have.length(1)
+    const ponto = ultimoPonto(dados)
+    expect(ponto).to.include({ rps: 1, s2xx: 0.8, s5xx: 0.2 })
+    expect(ponto.atrasoMaximo).to.be.at.least(ponto.atrasoMedio)
+    for (const janela of JANELAS) expect(meu.dados(janela).janela).to.equal(janela)
+    expect(meu.dados(15).pontos).to.have.length(0)
+  })
+
+  it('mede o event loop e o garbage collection enquanto ligado, sem deixar timer com ref', async () => {
+    const { meu, http } = appDeTeste({ limiteDeRequisicoes: () => ({ requisicoes: 50, segundos: 10 }) })
+    const timersAntes = process.getActiveResourcesInfo().filter(recurso => recurso === 'Timeout').length
+    meu.iniciar()
+    meu.iniciar()
+    expect(process.getActiveResourcesInfo().filter(recurso => recurso === 'Timeout').length).to.equal(timersAntes)
+    await http.get('/espera/30')
+    const lixo = []
+    for (let i = 0; i < 2e5; i++) lixo.push({ i })
+    await new Promise(resolve => setTimeout(resolve, 1100))
+    meu.parar()
+    expect(meu.dados(1).pontos.length).to.be.at.least(1)
+    expect(meu.dados(1).servidor.limiteDeRequisicoes).to.deep.equal({ requisicoes: 50, segundos: 10 })
+    expect(lixo).to.have.length(2e5)
+  })
+
+  it('reconhece as rotas da própria página', () => {
+    expect(ehRotaDaPagina('/status')).to.equal(true)
+    expect(ehRotaDaPagina('/status/dados')).to.equal(true)
+    expect(ehRotaDaPagina('/status/assets/status.js')).to.equal(true)
+    expect(ehRotaDaPagina('/statuses')).to.equal(false)
+    expect(ehRotaDaPagina('/usuarios')).to.equal(false)
+  })
+})
+
+describe('link da página de status na página inicial', () => {
+  const caminhoDoLab = require.resolve('../../../src/lab')
+
+  it('aparece na barra quando o ServeRest roda localmente', async () => {
+    const res = await request.get('/?lang=en').expect(200)
+    expect(res.text).to.include(`<a class="docs-link" id="status-link" href="/status?lang=en" target="_blank" rel="noopener"><span class="docs-long">${en['lab.topbar.status']}</span>`)
+  })
+
+  it('não aparece no serverest.dev, onde a página de status não existe', () => {
+    const ambienteOriginal = process.env.ENVIRONMENT
+    const labOriginal = require.cache[caminhoDoLab]
+    process.env.ENVIRONMENT = 'serverest.dev'
+    delete require.cache[caminhoDoLab]
+    try {
+      const { renderLabPage } = require(caminhoDoLab)
+      expect(renderLabPage('pt-BR', '0.0.0')).to.not.include('status-link')
+    } finally {
+      if (ambienteOriginal === undefined) delete process.env.ENVIRONMENT
+      else process.env.ENVIRONMENT = ambienteOriginal
+      require.cache[caminhoDoLab] = labOriginal
+    }
+  })
+})
