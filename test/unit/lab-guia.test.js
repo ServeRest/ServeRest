@@ -8,7 +8,8 @@ const en = require('../../src/swagger/translations/en')
 const es = require('../../src/swagger/translations/es')
 
 const labDir = join(__dirname, '../../src/lab')
-const pagina = readFileSync(join(labDir, 'page.html'), 'utf8')
+// A barra do topo vem de barra.html e entra na página no lugar de {{barra}}.
+const pagina = readFileSync(join(labDir, 'page.html'), 'utf8') + readFileSync(join(labDir, 'barra.html'), 'utf8')
 const app = readFileSync(join(labDir, 'public/app.js'), 'utf8')
 const guia = readFileSync(join(labDir, 'public/guia.js'), 'utf8')
 const css = readFileSync(join(labDir, 'public/lab.css'), 'utf8')

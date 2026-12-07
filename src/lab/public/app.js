@@ -12,7 +12,6 @@
   const SLOW_MOTION_KEY = 'serverestFlowSlowMotion'
   // O Fluxo aberto ou fechado neste navegador ("false" quando a pessoa o fechou; aberto por padrão).
   const FLOW_OPEN_KEY = 'serverestFlowOpen'
-  const LANGUAGE_KEY = 'swaggerLanguage'
   const STAGES_HEADER = 'x-serverest-stages'
   const MAX_BODY_CHARS = 300000
   const MAX_HISTORY = 50
@@ -31,10 +30,6 @@
   // Resposta e Foi enviado são abas de pasta no Resultado.
   const RESULT_TABS = ['resposta', 'enviado']
   const RESULT_PANELS = { resposta: 'response', enviado: 'sent-out' }
-  const THEME_KEY = 'serverestTheme'
-  const TEXT_KEY = 'serverestTextSize'
-  // Pedido da página anterior para a página nova brilhar na cor do idioma escolhido (só nesta aba).
-  const GLOW_KEY = 'serverestLangGlow'
   const HANDOFF_KEY = 'serverestLangHandoff'
   // A versão nova cujo painel a pessoa já abriu (o ponto do aviso some para ela).
   const RELEASE_SEEN_KEY = 'serverestReleaseSeen'
@@ -64,8 +59,6 @@
     contribute: 'https://github.com/ServeRest/ServeRest#contribuidores-',
     ngo: 'https://todasasletras.org/'
   }
-  const TEXT_SIZES = ['normal', 'grande', 'maior']
-  const TEXT_SIZE_NAMES = { normal: 'lab.topbar.size_normal', grande: 'lab.topbar.size_grande', maior: 'lab.topbar.size_maior' }
   // Só GET recebe o valor documentado no parâmetro de caminho; em DELETE e PUT ele é apenas exemplo.
   const PREFILL_METHODS = ['get']
   // Abaixo desta largura cada exemplo de Respostas possíveis fica fechado num details.
@@ -444,86 +437,6 @@
     } catch (e) {}
   }
 
-  /* ---------- Tema e tamanho do texto (na barra do topo) ---------- */
-
-  function readPref (key, allowed, fallback) {
-    try {
-      const value = window.localStorage.getItem(key)
-      return allowed.includes(value) ? value : fallback
-    } catch (e) {
-      return fallback
-    }
-  }
-
-  function savePref (key, value) {
-    try {
-      window.localStorage.setItem(key, value)
-    } catch (e) {}
-  }
-
-  const prefs = {
-    theme: readPref(THEME_KEY, ['system', 'light', 'dark'], 'system'),
-    text: readPref(TEXT_KEY, TEXT_SIZES, 'normal')
-  }
-
-  function systemDark () {
-    try {
-      return window.matchMedia('(prefers-color-scheme: dark)').matches
-    } catch (e) {
-      return false
-    }
-  }
-
-  // O botão do esquema em uso fica pressionado (aria-pressed). O desenho vem da raiz (data-theme, escrita
-  // por prefs-boot.js antes da primeira pintura), então o botão certo já aparece marcado.
-  function applyTheme () {
-    const dark = prefs.theme === 'dark' || (prefs.theme === 'system' && systemDark())
-    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
-    document.querySelectorAll('[data-theme-choice]').forEach(button => {
-      button.setAttribute('aria-pressed', String((button.getAttribute('data-theme-choice') === 'dark') === dark))
-    })
-  }
-
-  // Nas pontas (Normal e Maior) o botão fica com aria-disabled e continua focável: com disabled o foco
-  // cairia no body.
-  function applyText () {
-    document.documentElement.setAttribute('data-text', prefs.text)
-    $('text-down').setAttribute('aria-disabled', String(prefs.text === TEXT_SIZES[0]))
-    $('text-up').setAttribute('aria-disabled', String(prefs.text === TEXT_SIZES[TEXT_SIZES.length - 1]))
-    $('text-size-name').textContent = t(TEXT_SIZE_NAMES[prefs.text])
-  }
-
-  function stepText (delta) {
-    const index = TEXT_SIZES.indexOf(prefs.text) + delta
-    if (index < 0 || index >= TEXT_SIZES.length) return
-    prefs.text = TEXT_SIZES[index]
-    savePref(TEXT_KEY, prefs.text)
-    applyText()
-    announce(fillText('lab.topbar.text_announce', { size: t(TEXT_SIZE_NAMES[prefs.text]) }))
-  }
-
-  // Guarda o botão pressionado (claro ou escuro), mesmo quando ele é o esquema do sistema: se o sistema
-  // mudar depois, vale a escolha da pessoa. "system" é só o padrão, até o primeiro clique.
-  function chooseTheme (dark) {
-    prefs.theme = dark ? 'dark' : 'light'
-    savePref(THEME_KEY, prefs.theme)
-    applyTheme()
-  }
-
-  function setupView () {
-    applyTheme()
-    applyText()
-    // Na ponta, o clique não faz nada e o foco fica no botão.
-    $('text-down').addEventListener('click', () => stepText(-1))
-    $('text-up').addEventListener('click', () => stepText(1))
-    document.querySelectorAll('[data-theme-choice]').forEach(button => {
-      button.addEventListener('click', () => chooseTheme(button.getAttribute('data-theme-choice') === 'dark'))
-    })
-    try {
-      window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme)
-    } catch (e) {}
-  }
-
   // O modo de execução vem do menu do Executar dividido. Trocar para o normal no meio da câmera lenta leva
   // direto ao veredito.
   function setMode (mode) {
@@ -760,130 +673,20 @@
     announce(fillText('lab.guide.where', { open: t('lab.guide.open') }))
   }
 
-  // A etiqueta da versão leva à release dela no GitHub (estáveis e betas têm uma). Depois de trocar de idioma,
-  // o botão do idioma brilha 1 s na cor da bandeira (sem brilho com menos movimento pedido pelo sistema).
+  // A etiqueta da versão leva à release dela no GitHub (estáveis e betas têm uma). Tema, tamanho do texto, idioma,
+  // menus e o telefone ficam em barra.js, a mesma da página de status.
   function setupTopbar () {
     const releaseHref = core.releaseUrl(version)
     if (releaseHref) $('version').href = releaseHref
     else $('version').hidden = true
     updateLanguageLinks()
     $('guide-open').addEventListener('click', () => openGuide(null))
-    document.querySelectorAll('#lang-menu a[data-lang]').forEach(link => link.addEventListener('click', followLanguageLink))
-    setupMenus()
-    placeBarItems()
-    // A forma da barra vem de uma consulta de contêiner no body, que muda de largura sem resize da janela (a
-    // barra de rolagem aparece quando a página cresce): observar o body pega toda troca, também a primeira.
-    if (window.ResizeObserver) new ResizeObserver(placeBarItems).observe(document.body)
-    else window.addEventListener('resize', placeBarItems)
-    let glow = null
-    try {
-      glow = window.sessionStorage.getItem(GLOW_KEY)
-      if (glow === language) window.sessionStorage.removeItem(GLOW_KEY)
-    } catch (e) {}
-    if (glow !== language || prefersReducedMotion()) return
-    const button = $('lang-btn')
-    // O estilo de repouso é calculado antes, para o brilho entrar com a transição de 0,15 s.
-    button.getBoundingClientRect()
-    button.setAttribute('data-glow-lang', language)
-    button.classList.add('lang-glow')
-    setTimeout(() => {
-      button.classList.remove('lang-glow')
-      button.removeAttribute('data-glow-lang')
-    }, 1000)
-  }
-
-  // O único lugar que trata o clique num idioma: o da página só fecha o menu; os outros guardam o idioma e
-  // pedem o brilho à página nova, e o link segue.
-  function followLanguageLink (event) {
-    const code = event.currentTarget.getAttribute('data-lang')
-    if (code === language) {
-      event.preventDefault()
-      closeMenu(true)
-      return
-    }
-    try {
-      window.localStorage.setItem(LANGUAGE_KEY, code)
-    } catch (e) {}
-    try {
-      window.sessionStorage.setItem(GLOW_KEY, code)
-    } catch (e) {}
-  }
-
-  // Menus da barra, um aberto por vez: fecham no Esc (o foco volta ao botão), num clique fora, no segundo
-  // clique e quando o foco sai deles. Não prendem o foco.
-  let openMenu = null
-
-  function menuPanel (button) {
-    return $(button.getAttribute('aria-controls'))
-  }
-
-  function closeMenu (refocus) {
-    const button = openMenu
-    if (!button) return
-    openMenu = null
-    button.setAttribute('aria-expanded', 'false')
-    menuPanel(button).hidden = true
-    if (refocus) button.focus()
-  }
-
-  function setupMenus () {
-    document.querySelectorAll('.topbar [data-menu]').forEach(button => {
-      const panel = menuPanel(button)
-      button.addEventListener('click', () => {
-        const wasOpen = openMenu === button
-        closeMenu(false)
-        if (wasOpen) return
-        openMenu = button
-        button.setAttribute('aria-expanded', 'true')
-        panel.hidden = false
-      })
-      ;[button, panel].forEach(node => node.addEventListener('focusout', event => {
-        const next = event.relatedTarget
-        if (openMenu === button && next && next !== button && !panel.contains(next)) closeMenu(false)
-      }))
+    window.ServeRestBarra.iniciar({
+      t,
+      announce,
+      ultimoFoco: () => lastFocus,
+      antesDeMover: () => closeRelease(false)
     })
-    document.addEventListener('pointerdown', event => {
-      if (openMenu && !openMenu.contains(event.target) && !menuPanel(openMenu).contains(event.target)) closeMenu(false)
-    })
-    // Com o painel da versão nova aberto no menu, o Esc fecha só o painel.
-    document.addEventListener('keydown', event => {
-      if (event.key !== 'Escape' || !openMenu) return
-      if (!$('release-panel').hidden && menuPanel(openMenu).contains($('release-panel'))) return
-      event.preventDefault()
-      closeMenu(true)
-    })
-  }
-
-  // Com "Mais opções" à vista (CSS, abaixo de 640 px), as preferências, a documentação e a versão mudam para o
-  // menu: os mesmos elementos, e a ordem do DOM segue a da tela.
-  let phoneBar = null
-  function placeBarItems () {
-    const phone = $('more-btn').getClientRects().length > 0
-    if (phone === phoneBar) return
-    phoneBar = phone
-    // Mover um elemento no DOM tira o foco dele: quem estava num controle que muda de lugar continua nele, ou
-    // vai ao botão que agora o guarda (o menu fechado, ou o aviso de versão quando o painel fecha). O CSS
-    // pode já ter escondido o controle e mandado o foco ao body: vale o último foco (lastFocus, como em
-    // placeSide).
-    const focused = document.activeElement === document.body && lastFocus && lastFocus.isConnected ? lastFocus : document.activeElement
-    // O link do status só existe quando o ServeRest roda localmente; ele acompanha o da documentação.
-    const statusLink = $('status-link')
-    const moved = ['prefs', 'docs-link', 'version-box', 'more-menu'].some(id => $(id).contains(focused)) || (statusLink && statusLink.contains(focused)) ? focused : null
-    closeMenu(false)
-    closeRelease(false)
-    if (phone) {
-      $('more-sep').before($('prefs'))
-      $('more-menu').append(...[$('docs-link'), statusLink, $('version-box')].filter(Boolean))
-    } else {
-      $('brand').append($('version-box'))
-      $('guide-open').after($('docs-link'))
-      if (statusLink) $('brand').after(statusLink)
-      $('lang-btn').parentNode.after($('prefs'))
-    }
-    if (!moved || document.activeElement === moved) return
-    const shown = node => !!node && node.getClientRects().length > 0
-    const holder = [moved, $('release-panel').contains(moved) ? $('release-btn') : null, $('more-btn')].find(shown)
-    if (holder) holder.focus({ preventScroll: true })
   }
 
   /* ---------- Documento OpenAPI ---------- */
@@ -5773,7 +5576,6 @@
     setupFlowControls()
     setupTime()
     setupResultTabs()
-    setupView()
     setupSide()
     if (state.handoff) selectSideTab(state.handoff.sideTab, false)
     placeHandoff()

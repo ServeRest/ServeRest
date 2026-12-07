@@ -12,7 +12,13 @@ const en = require('../swagger/translations/en')
 const es = require('../swagger/translations/es')
 
 const LAB_ASSETS_DIR = join(__dirname, 'public')
-const template = readFileSync(join(__dirname, 'page.html'), 'utf8')
+// A barra do topo é a mesma na página inicial e na de status; os trechos entre os marcadores "só na página
+// inicial" (o "Como usar" e a linha de opinião) saem na de status.
+const SO_NA_INICIAL = /\s*<!-- só na página inicial -->[\s\S]*?<!-- \/só na página inicial -->/g
+const barraDoTopo = readFileSync(join(__dirname, 'barra.html'), 'utf8')
+const BARRA_DA_INICIAL = barraDoTopo.replace(/\s*<!-- \/?só na página inicial -->/g, '')
+const BARRA_DO_STATUS = barraDoTopo.replace(SO_NA_INICIAL, '')
+const template = readFileSync(join(__dirname, 'page.html'), 'utf8').replace('{{barra}}', () => BARRA_DA_INICIAL)
 
 // Os dois scripts que rodam antes da primeira pintura vão dentro da página: são pequenos, e cada um custava
 // um pedido a mais. Os arquivos continuam em public/, onde os testes de unidade os leem.
@@ -83,10 +89,10 @@ function flagValues (language, translations) {
 
 // As duas páginas do ServeRest local como abas da barra, a atual colada na faixa roxa. A página de status reaproveita.
 function abasDasPaginas (language, values, atual) {
-  const aba = (pagina, href, texto, extra = '') => `<a class="page-tab" href="${href}?lang=${language}"${pagina === atual ? ' aria-current="page"' : ''}>${extra}${texto}</a>`
+  const aba = (pagina, href, texto, extra = '', depois = '') => `<a class="page-tab" href="${href}?lang=${language}"${pagina === atual ? ' aria-current="page"' : ''}>${extra}${texto}${depois}</a>`
   return `<nav class="page-tabs" id="status-link" aria-label="${values['lab.topbar.pages']}">` +
     aba('api', '/', values['lab.page.heading']) +
-    aba('status', '/status', values['lab.topbar.status'], '<span class="vivo" aria-hidden="true"></span>') +
+    aba('status', '/status', values['lab.topbar.status'], '<span class="vivo" aria-hidden="true"></span>', '<span class="sr-only vivo-texto"></span>') +
     '</nav>'
 }
 
@@ -152,6 +158,7 @@ function valoresDaBarra (language, pageVersion) {
 }
 
 module.exports = {
+  BARRA_DO_STATUS,
   LAB_ASSETS_DIR,
   abasDasPaginas,
   valoresDaBarra,

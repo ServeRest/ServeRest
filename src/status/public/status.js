@@ -361,6 +361,7 @@
       if (!resposta.ok) throw new Error(String(resposta.status))
       const dados = await resposta.json()
       receberLimite(dados.servidor.limiteDeRequisicoes, consultadoEm)
+      barra.pintarBolinha(dados.pontos)
       if (valeAinda()) {
         ultimaResposta = dados
         if (!pausado) {
@@ -400,43 +401,19 @@
     if (pausado) $('ao-vivo-texto').textContent = t('paused')
     else consultar({ insistir: true })
   })
-  // ---------- barra do topo (a mesma da página inicial) ----------
-  // Tema e tamanho do texto usam as chaves que a página inicial grava: a escolha vale nas duas páginas.
-  const raiz = document.documentElement
-  const TAMANHOS = ['normal', 'grande', 'maior']
-  const guardar = (chave, valor) => { try { localStorage.setItem(chave, valor) } catch {} }
-  function marcarTema () {
-    document.querySelectorAll('[data-theme-choice]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeChoice === raiz.dataset.theme)))
-  }
-  document.querySelectorAll('[data-theme-choice]').forEach(botao => botao.addEventListener('click', () => {
-    raiz.dataset.theme = botao.dataset.themeChoice
-    guardar('serverestTheme', botao.dataset.themeChoice)
-    marcarTema()
-  }))
-  function mudarTexto (passo) {
-    const indice = Math.min(TAMANHOS.length - 1, Math.max(0, TAMANHOS.indexOf(raiz.dataset.text) + passo))
-    raiz.dataset.text = TAMANHOS[indice]
-    guardar('serverestTextSize', TAMANHOS[indice])
-  }
-  $('text-down').addEventListener('click', () => mudarTexto(-1))
-  $('text-up').addEventListener('click', () => mudarTexto(1))
-  marcarTema()
-
-  const menuDeIdioma = $('lang-menu')
-  function abrirMenu (aberto) {
-    menuDeIdioma.hidden = !aberto
-    $('lang-btn').setAttribute('aria-expanded', String(aberto))
-  }
-  $('lang-btn').addEventListener('click', evento => {
-    evento.stopPropagation()
-    abrirMenu(menuDeIdioma.hidden)
-  })
-  document.addEventListener('click', evento => { if (!menuDeIdioma.contains(evento.target)) abrirMenu(false) })
-  document.addEventListener('keydown', evento => {
-    if (evento.key === 'Escape' && !menuDeIdioma.hidden) {
-      abrirMenu(false)
-      $('lang-btn').focus()
-    }
+  // ---------- barra do topo (a mesma da página inicial, barra.js) ----------
+  // Esta página já consulta os dados a cada segundo: ela mesma pinta a bolinha da aba.
+  const versao = document.documentElement.getAttribute('data-version')
+  $('version').href = `https://github.com/ServeRest/ServeRest/releases/tag/v${versao}`
+  let anuncio = null
+  const barra = window.ServeRestBarra.iniciar({
+    t: chave => T[chave],
+    announce: mensagem => {
+      $('anuncio').textContent = ''
+      clearTimeout(anuncio)
+      anuncio = setTimeout(() => { $('anuncio').textContent = mensagem }, 30)
+    },
+    trafegoProprio: true
   })
 
   textoAoVivo()

@@ -344,16 +344,24 @@ button.cap { cursor: pointer; }
   :root:not([data-notice-url=""])[data-version*="-"] .prefs-sep { margin: 0 2px; }
 }
 
-/* Abas das páginas do ServeRest local (API e status): a atual é roxa e se apoia na faixa roxa, como uma aba de
-   pasta; a outra fica cinza na barra. O ponto verde diz que o status é ao vivo. */
+/* Abas das páginas do ServeRest local (API e status), como abas de pasta: a atual é roxa e se apoia na faixa roxa;
+   a outra fica apagada, um cinza escuro com o texto mais fraco, e acende com o mouse. */
 .page-tabs { display: flex; align-self: stretch; align-items: flex-end; gap: 4px; margin-right: 12px; flex: none; }
-.page-tab { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 16px; border-radius: 8px 8px 0 0; color: var(--bar-muted); font: 600 14px/1 var(--font-ui); text-decoration: none; white-space: nowrap; }
-.page-tab:hover { color: var(--bar-fg); background: #1f2126; }
+.page-tab { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 8px 8px 0 0; background: #1a1b1f; color: #9a9ea8; font: 600 14px/1 var(--font-ui); text-decoration: none; white-space: nowrap; }
+.page-tab:hover { color: var(--bar-fg); background: #26282e; }
 .page-tab[aria-current="page"] { background: var(--purple); color: #ffffff; }
-.page-tab .vivo { width: 8px; height: 8px; border-radius: 50%; background: #3ddc84; flex: none; }
 .topbar .page-tabs + .guide-open, .topbar .page-tabs + .docs-link { margin-left: 8px; }
-/* No telefone as abas vão para "Mais opções" (app.js), como itens do menu. */
+/* A bolinha do status pisca devagar e muda de cor pelas últimas requisições (barra.js): cinza parada sem
+   tráfego, verde sem erro, amarela com muitos 4xx e vermelha com algum 5xx. A cor também vai por escrito, no
+   title e no texto para o leitor de tela. */
+.page-tab .vivo { width: 8px; height: 8px; border-radius: 50%; background: #8b8f98; flex: none; }
+.page-tab .vivo[data-estado="ok"] { background: #3ddc84; animation: piscar-devagar 2.4s ease-in-out infinite; }
+.page-tab .vivo[data-estado="alerta"] { background: #f1b55a; animation: piscar-devagar 1.6s ease-in-out infinite; }
+.page-tab .vivo[data-estado="erro"] { background: #ff6b61; animation: piscar-devagar 1.2s ease-in-out infinite; }
+@keyframes piscar-devagar { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .page-tab .vivo { animation: none !important; } }
+/* No telefone as abas vão para "Mais opções" (barra.js), como itens do menu. */
 .more-menu .page-tabs { flex-direction: column; align-items: stretch; gap: 2px; margin: 0 0 6px; }
-.more-menu .page-tab { height: 36px; padding: 0 8px; border-radius: 4px; color: var(--ink); font-weight: 400; }
+.more-menu .page-tab { height: 36px; padding: 0 8px; border-radius: 4px; background: none; color: var(--ink); font-weight: 400; }
 .more-menu .page-tab:hover { background: var(--hover); color: var(--ink); }
 .more-menu .page-tab[aria-current="page"] { background: var(--accent-tint); color: var(--accent); font-weight: 600; }
