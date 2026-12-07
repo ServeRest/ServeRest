@@ -211,7 +211,6 @@
         })
       ])
 
-    const limite = servidor.limiteDeRequisicoes
     $('lateral').innerHTML =
       cartao({
         titulo: t('records'),
@@ -235,8 +234,7 @@
         ['Node', servidor.node],
         [t('cpus'), servidor.cpus],
         [t('machine_memory'), `${fmt(servidor.memoriaTotal / 1024)} GB`],
-        [t('uptime'), duracao(servidor.noAr)],
-        [t('rate_limit'), limite ? `${limite.requisicoes}/${limite.segundos} s` : t('off')]
+        [t('uptime'), duracao(servidor.noAr)]
       ].map(([k, v]) => `<dt>${escapar(k)}</dt><dd>${escapar(v)}</dd>`).join('')}</dl></section>`
     reabrir()
   }
