@@ -402,7 +402,7 @@
   })
   // ---------- barra do topo (a mesma da página inicial, barra.js) ----------
   const versao = document.documentElement.getAttribute('data-version')
-  $('version').href = `https://github.com/ServeRest/ServeRest/releases/tag/v${versao}`
+  $('version').href = 'https://github.com/ServeRest/ServeRest/releases/tag/v' + encodeURIComponent(versao)
   let anuncio = null
   window.ServeRestBarra.iniciar({
     t: chave => T[chave],
