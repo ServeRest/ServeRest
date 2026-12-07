@@ -17,6 +17,7 @@ const { formaDeExecucao, urlDocumentacao, aplicacaoExecutandoLocalmente } = requ
 const { conf } = require('./utils/conf')
 const getRandomFinancialContributor = require('./utils/getRandomFinancialContributor')
 const { log } = require('./utils/logger')
+const { lerOpcao } = require('./status/limite')
 
 const DEFAULT_PORT = 3000
 
@@ -71,6 +72,7 @@ const argv = yargs(hideBin(process.argv))
   })
   .boolean(['nobearer', 'nodoc', 'nosec'])
   .number(['timeout', 'porta'])
+  .string('ratelimit')
   .alias('p', 'porta')
   .alias('t', 'timeout')
   .alias('d', 'nodoc')
@@ -87,10 +89,12 @@ const argv = yargs(hideBin(process.argv))
   .describe('d', 'Desabilitar o início automático da documentação')
   .describe('b', 'Não retornar "Bearer" no authorization de /login')
   .describe('s', 'Desabilitar os headers de segurança na resposta')
+  .describe('ratelimit', 'Limitar cada IP a N requisições a cada S segundos, no formato N/S (default: desligado)')
   .example('npx serverest', 'Utilizar porta e timeout padrão')
   .example('npx serverest --nodoc', 'Documentação não abrirá')
   .example('npx serverest --timeout 3600', 'Token de autenticação terá 1h de duração')
   .example('npx serverest --porta 3500', 'Será iniciado na porta 3500')
+  .example('npx serverest --ratelimit 300/30', 'Responde 429 a quem passar de 300 requisições em 30 segundos, como o ServeRest online')
   .example('npx serverest -s -p 4200 -t 120 -b', 'É possível combinar as opções')
   .help('h')
   .epilog('Acesse serverest.dev para ver as rotas disponíveis')
@@ -103,6 +107,13 @@ module.exports = { argv }
 conf.tokenTimeout = argv.timeout
 conf.semHeaderDeSeguranca = argv.nosec
 conf.semBearer = argv.nobearer
+if (argv.ratelimit !== undefined) {
+  conf.limiteDeRequisicoes = lerOpcao(argv.ratelimit)
+  if (conf.limiteDeRequisicoes === null) {
+    console.error(colors.red.bold(`Valor inválido em --ratelimit: "${argv.ratelimit}". Use requisições/segundos, com 1 a 1000000 requisições e 1 a 86400 segundos, por exemplo --ratelimit 300/30.`))
+    process.exit(1)
+  }
+}
 const port = normalizePort(argv.porta)
 conf.porta = port
 
@@ -119,6 +130,10 @@ server.listen(port, async () => {
     console.log(colors.white.bold('Teste o funcionamento acessando'), colors.yellow.bold(`http://localhost:${port}/usuarios`), colors.white.bold('no navegador\n'))
     console.log(colors.white.bold('Quer saber as rotas disponíveis e como utilizá-las? Acesse'), colors.yellow.bold(`http://localhost:${port}`))
     console.log(colors.white.bold('Vai fazer teste de carga? Acompanhe o servidor em'), colors.yellow.bold(`http://localhost:${port}/status`))
+    if (conf.limiteDeRequisicoes) {
+      const { requisicoes, segundos } = conf.limiteDeRequisicoes
+      console.log(colors.white.bold(`Limite de requisições ligado: ${requisicoes} a cada ${segundos} s por IP. Mude ou desligue na página de status`))
+    }
     if (formaDeExecucao() === 'npm') {
       console.log(colors.white.bold('Quer alterar porta de execução, timeout do token, etc? Execute'), colors.yellow.bold('npx serverest --help'))
     } else if (formaDeExecucao() === 'docker') {

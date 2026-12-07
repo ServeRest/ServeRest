@@ -99,6 +99,16 @@ Por default, o _ServeRest_ irá fazer as seguintes alterações no cabeçalho, q
 
 Utilize esse comportamento nos seus testes, validando a presença/ausência desses cabeçalhos.
 
+#### Limite de requisições (`--ratelimit`)
+
+Por default, o _ServeRest_ local aceita todas as requisições. Para praticar o que acontece no [ServeRest online](#limites-do-serverest-online), ligue um limite por IP no formato `requisições/segundos`:
+
+```sh
+npx serverest --ratelimit 300/30
+```
+
+Quem passar de 300 requisições em 30 segundos recebe status `429`, com o header `Retry-After` e uma mensagem que aponta para a página de status. A janela começa na primeira requisição e não desliza. Na página <http://localhost:3000/status> é possível ligar, mudar ou desligar o limite com o ServeRest rodando, sem reiniciar; ao reiniciar, volta o valor da linha de comando. As consultas da própria página não contam.
+
 > Para saber mais leia o [checklist de segurança de API](https://github.com/shieldfy/API-Security-Checklist#api-security-checklist)
 
 ---
@@ -190,6 +200,8 @@ Com o ServeRest rodando na sua máquina, a página <http://localhost:3000/status
 | Dados do ServeRest | Quantos usuários, produtos e carrinhos existem agora |
 | Máquina | Load average de 1, 5 e 15 minutos |
 
+A coluna lateral tem o painel do limite de requisições, o mesmo da opção [`--ratelimit`](#limite-de-requisições---ratelimit). Ele também pode ser mudado por `PUT /status/limite`, com o corpo `{"ligado": true, "requisicoes": 300, "segundos": 30}` ou `{"ligado": false}`.
+
 Cada gráfico guarda 60 pontos. A janela de cada ponto pode ser de 1 segundo, 5 segundos, 15 segundos ou 1 minuto, o que dá de 1 minuto a 1 hora de história. Os dados vêm de `GET /status/dados?janela=1` (ou `5`, `15`, `60`), em JSON.
 
 A página de status (_/status_) está disponível apenas localmente.
@@ -198,7 +210,7 @@ A página de status (_/status_) está disponível apenas localmente.
 
 ## Limites do ServeRest online
 
-O ServeRest online (<https://serverest.dev>) é um servidor só, usado por todo mundo ao mesmo tempo. Para que um cliente não derrube o estudo dos outros, as requisições passam por três limites. Rodando localmente ([NPM](#localmente-com-npm) ou [Docker](#localmente-com-docker)) nenhum deles existe.
+O ServeRest online (<https://serverest.dev>) é um servidor só, usado por todo mundo ao mesmo tempo. Para que um cliente não derrube o estudo dos outros, as requisições passam por três limites. Rodando localmente ([NPM](#localmente-com-npm) ou [Docker](#localmente-com-docker)) nenhum deles existe, a menos que você ligue o seu com [`--ratelimit`](#limite-de-requisições---ratelimit).
 
 | Limite | Valor | Janela |
 | --- | --- | --- |

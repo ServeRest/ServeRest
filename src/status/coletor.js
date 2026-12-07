@@ -40,8 +40,10 @@ function percentil (trafego, p) {
 
 const arredondar = valor => Math.round(valor * 100) / 100
 
+// Sem distinguir maiúsculas, como as rotas do Express: /Status/dados chega à mesma rota.
 function ehRotaDaPagina (caminho) {
-  return caminho === '/status' || caminho.startsWith('/status/')
+  const minusculo = caminho.toLowerCase()
+  return minusculo === '/status' || minusculo.startsWith('/status/')
 }
 
 // relogio marca o início e o fim de cada amostra; os testes trocam por um relógio que anda 1 s por amostra.

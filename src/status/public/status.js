@@ -241,6 +241,102 @@
     reabrir()
   }
 
+  // ---------- painel do limite de requisições ----------
+  // O limite em vigor vem do servidor a cada consulta. O formulário só recebe esse valor na primeira resposta e depois
+  // de aplicar, para não apagar o que a pessoa está digitando.
+  const MAXIMO_DE_REQUISICOES = 1000000
+  const MAXIMO_DE_SEGUNDOS = 86400
+  let limiteEmVigor = null
+  let formularioPreenchido = false
+  let aplicadoEm = 0
+  let falhouAoAplicar = false
+
+  const lerFormulario = () => ({ ligado: $('rl-ligado').checked, requisicoes: Number($('rl-requisicoes').value), segundos: Number($('rl-segundos').value) })
+  const valido = f => Number.isInteger(f.requisicoes) && Number.isInteger(f.segundos) &&
+    f.requisicoes >= 1 && f.requisicoes <= MAXIMO_DE_REQUISICOES && f.segundos >= 1 && f.segundos <= MAXIMO_DE_SEGUNDOS
+  const trocarTexto = (id, texto) => { if ($(id).textContent !== texto) $(id).textContent = texto }
+
+  function preencherFormulario (limite) {
+    $('rl-ligado').checked = limite !== null
+    if (limite) {
+      $('rl-requisicoes').value = limite.requisicoes
+      $('rl-segundos').value = limite.segundos
+    }
+  }
+
+  function atualizarPainel () {
+    const f = lerFormulario()
+    const vigor = limiteEmVigor
+    $('rl-requisicoes').disabled = $('rl-segundos').disabled = !f.ligado
+    const mudou = f.ligado !== (vigor !== null) || (f.ligado && (f.requisicoes !== vigor.requisicoes || f.segundos !== vigor.segundos))
+    $('rl-aplicar').disabled = !mudou || (f.ligado && !valido(f))
+    trocarTexto('rl-estado', vigor ? t('on') : t('off'))
+    $('rl-estado').className = `estado ${vigor ? 'ligado' : 'desligado'}`
+    const resumo = vigor
+      ? t('rl_summary_on').replace('{requests}', vigor.requisicoes).replace('{seconds}', vigor.segundos)
+      : t('rl_summary_off')
+    trocarTexto('rl-resumo', mudou ? `${resumo} ${t('rl_pending')}` : resumo)
+    const aviso = falhouAoAplicar
+      ? t('rl_error')
+      : !f.ligado ? '' : !valido(f) ? t('rl_invalid') : f.requisicoes / f.segundos < 5 ? t('rl_low').replace('{rate}', fmt(f.requisicoes / f.segundos)) : ''
+    $('rl-aviso').hidden = !aviso
+    trocarTexto('rl-aviso', aviso)
+    // O comando mostra o que está no formulário enquanto há mudança pendente; senão, o que está em vigor.
+    const referencia = mudou ? f : { ligado: vigor !== null, ...vigor }
+    trocarTexto('rl-comando', referencia.ligado && valido(referencia) ? `npx serverest --ratelimit ${referencia.requisicoes}/${referencia.segundos}` : 'npx serverest')
+  }
+
+  // Uma consulta que saiu antes de aplicar traz o limite antigo; ela é ignorada para o painel não piscar.
+  function receberLimite (limite, consultadoEm) {
+    if (consultadoEm < aplicadoEm) return
+    limiteEmVigor = limite
+    if (!formularioPreenchido) {
+      preencherFormulario(limite)
+      formularioPreenchido = true
+    }
+    atualizarPainel()
+  }
+
+  async function aplicarLimite () {
+    const f = lerFormulario()
+    $('rl-aplicar').disabled = true
+    aplicadoEm = performance.now()
+    try {
+      const resposta = await fetch('/status/limite', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(f.ligado ? f : { ligado: false })
+      })
+      if (!resposta.ok) throw new Error(String(resposta.status))
+      // Uma consulta que saiu enquanto o PUT andava pode ter lido o limite antigo; só valem as que saírem daqui em diante.
+      aplicadoEm = performance.now()
+      limiteEmVigor = (await resposta.json()).limiteDeRequisicoes
+      preencherFormulario(limiteEmVigor)
+      formularioPreenchido = true
+      falhouAoAplicar = false
+    } catch {
+      falhouAoAplicar = true
+    }
+    atualizarPainel()
+  }
+
+  // Depois que a pessoa mexe no formulário, a primeira resposta do servidor não o sobrescreve mais.
+  const aoEditar = () => {
+    formularioPreenchido = true
+    falhouAoAplicar = false
+    atualizarPainel()
+  }
+  $('rl-ligado').addEventListener('change', aoEditar)
+  $('rl-requisicoes').addEventListener('input', aoEditar)
+  $('rl-segundos').addEventListener('input', aoEditar)
+  $('rl-aplicar').addEventListener('click', aplicarLimite)
+  $('rl-online').addEventListener('click', () => {
+    $('rl-ligado').checked = true
+    $('rl-requisicoes').value = 300
+    $('rl-segundos').value = 30
+    aoEditar()
+  })
+
   // ---------- consulta ----------
   function textoAoVivo () {
     const rotulo = document.querySelector('#janela [aria-pressed="true"]').textContent
@@ -261,10 +357,12 @@
     emAndamento = true
     const pedida = janela
     const valeAinda = () => pedida === janela && (avulsa || !pausado)
+    const consultadoEm = performance.now()
     try {
       const resposta = await fetch(`/status/dados?janela=${pedida}`, { cache: 'no-store' })
       if (!resposta.ok) throw new Error(String(resposta.status))
       const dados = await resposta.json()
+      receberLimite(dados.servidor.limiteDeRequisicoes, consultadoEm)
       if (valeAinda()) {
         ultimaResposta = dados
         if (!pausado) {
@@ -311,6 +409,7 @@
   })
 
   textoAoVivo()
+  atualizarPainel()
   if (ultimaResposta === null) consultar()
   setInterval(consultar, 1000)
 })()
