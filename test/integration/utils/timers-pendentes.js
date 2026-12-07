@@ -2,8 +2,8 @@
 // que sobra da suíte deixa o processo vivo para sempre. No CI o --exit esconde isso. Estes hooks rodam
 // depois de todos os testes e falham a suíte quando sobra um timer assim.
 
-// Um timer sem ref não segura o processo, mas pode criar um com ref quando dispara, como o amostrador de
-// 1 s do express-status-monitor faz com o pidusage. A espera dá a ele a chance de disparar antes da contagem.
+// Um timer sem ref não segura o processo, mas pode criar um com ref quando dispara. A espera dá a ele a chance
+// de disparar antes da contagem, como o amostrador de 1 s da página de status.
 const ESPERA_MS = 1500
 // Guardado ao carregar, antes que algum teste instale fake timers.
 const esperar = global.setTimeout

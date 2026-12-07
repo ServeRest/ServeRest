@@ -62,6 +62,7 @@
     </div>
     <button class="guide-open" type="button" id="guide-open" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.2 6.2a1.9 1.9 0 1 1 2.6 1.75c-.5.22-.8.6-.8 1.15v.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".9" fill="currentColor"/></svg><span class="guide-label">{{lab.guide.open}}</span></button>
     <a class="docs-link" id="docs-link" href="/swagger?lang={{lang}}" target="_blank" rel="noopener"><span class="docs-long">{{lab.topbar.docs_full}}</span><span class="docs-short" aria-hidden="true">Swagger</span><span class="m-arrow" aria-hidden="true">↗</span><span class="sr-only"> {{lab.link.new_tab}}</span></a>
+    {{topbar.status}}
     <div class="bar-end" id="bar-end">
       <div class="menu-wrap">
         <button class="cap lang-btn" type="button" id="lang-btn" data-menu aria-expanded="false" aria-controls="lang-menu"><img src="/flags/{{lang.flag}}" alt="" width="20" height="14"><span class="lang-code">{{lang.code}}</span><span class="sr-only">, {{lang.name}}. {{lab.topbar.lang_change}}</span><svg class="chev" width="12" height="12" aria-hidden="true"><use href="#i-chev"/></svg></button>

@@ -13,6 +13,9 @@ continuarDaMaiorMarca(datastore)
 /* istanbul ignore next */
 datastore.ensureIndex({ fieldName: 'email', sparse: true })
 
+// Quantos documentos a coleção tem agora, sem consulta: o amostrador da página de status lê a cada segundo.
+exports.total = () => datastore.getAllData().length
+
 exports.getAll = async queryString => {
   queryString = alterarValoresParaRegex(queryString)
   return doMaisNovoAoMaisAntigo(await datastore.find(queryString))

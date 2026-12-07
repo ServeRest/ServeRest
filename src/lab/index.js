@@ -6,7 +6,7 @@ const { join } = require('path')
 const { version } = require('../../package.json')
 const { enderecosDaPagina } = require('./buscadores')
 const { prepararResposta } = require('./entrega')
-const { urlDoAmbiente } = require('../utils/ambiente')
+const { aplicacaoExecutandoLocalmente, urlDoAmbiente } = require('../utils/ambiente')
 const ptBr = require('../swagger/translations/pt-BR')
 const en = require('../swagger/translations/en')
 const es = require('../swagger/translations/es')
@@ -81,11 +81,17 @@ function flagValues (language, translations) {
   }), { 'lang.flag': atual.flag, 'lang.code': atual.code, 'lang.name': escapeHtml(translations[atual.name]) })
 }
 
+// A página de status só existe quando o ServeRest roda na máquina de quem estuda: só lá a barra leva a ela.
+function linkDoStatus (language, values) {
+  if (!aplicacaoExecutandoLocalmente()) return ''
+  return `<a class="docs-link" id="status-link" href="/status?lang=${language}" target="_blank" rel="noopener"><span class="docs-long">${values['lab.topbar.status']}</span><span class="docs-short" aria-hidden="true">Status</span><span class="m-arrow" aria-hidden="true">↗</span><span class="sr-only"> ${values['lab.link.new_tab']}</span></a>`
+}
+
 function pageValues (language, translations) {
   const values = Object.keys(translations)
     .filter(key => key.startsWith('lab.'))
     .reduce((output, key) => ({ ...output, [key]: escapeHtml(translations[key]) }), {})
-  return { ...values, ...flagValues(language, translations), ...headValues(language), ...inlineScripts, lang: language, texts: textsJson(translations) }
+  return { ...values, ...flagValues(language, translations), ...headValues(language), ...inlineScripts, 'topbar.status': linkDoStatus(language, values), lang: language, texts: textsJson(translations) }
 }
 
 const valuesByLanguage = {

@@ -181,12 +181,16 @@ Evolução: versões futuras apenas adicionam entradas, como uma etapa `write` d
 
 ### Acesso ao status
 
-Para acompanhar o comportamento do ServeRest diante dos seus testes você pode acessar a página <http://localhost:3000/status>, que contém informações como:
+Com o ServeRest rodando na sua máquina, a página <http://localhost:3000/status> mostra, a cada segundo, como ele reage ao seu teste. Cada gráfico tem um "O que observar" explicando como lê-lo.
 
-- Uso de CPU.
-- Uso da memória.
-- Tempo de resposta.
-- RPS (Requisições por segundo).
+| Grupo | Métricas |
+| --- | --- |
+| Tráfego (o que o cliente sente) | Requisições por segundo (RPS), requisições em andamento, tempo de resposta (p50, p95, p99 e máximo), status codes (2xx, 3xx, 4xx e 5xx) e bytes enviados |
+| Processo Node (por que ele se comporta assim) | CPU, event loop utilization, event loop delay, memória (RSS e heap used) e garbage collection |
+| Dados do ServeRest | Quantos usuários, produtos e carrinhos existem agora |
+| Máquina | Load average de 1, 5 e 15 minutos |
+
+Cada gráfico guarda 60 pontos. A janela de cada ponto pode ser de 1 segundo, 5 segundos, 15 segundos ou 1 minuto, o que dá de 1 minuto a 1 hora de história. Os dados vêm de `GET /status/dados?janela=1` (ou `5`, `15`, `60`), em JSON.
 
 A página de status (_/status_) está disponível apenas localmente.
 

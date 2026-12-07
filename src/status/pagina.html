@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="{{lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{{status.page_title}} | ServeRest</title>
+<link rel="icon" type="image/svg+xml" href="/lab/assets/img/favicon.svg">
+<link rel="stylesheet" href="/status/assets/status.css?v={{version}}">
+</head>
+<body>
+<header class="topo">
+  <a class="logo" href="/?lang={{lang}}"><img src="/lab/assets/img/serverest-logo.png" alt="ServeRest" height="26"></a>
+  <span class="versao">v{{version}}</span>
+  <a class="voltar" href="/?lang={{lang}}">{{status.back}}</a>
+  <span class="espaco"></span>
+  <select id="idioma" aria-label="{{status.language}}">
+    <option value="pt-BR"{{lang.pt-BR}}>Português</option>
+    <option value="en"{{lang.en}}>English</option>
+    <option value="es"{{lang.es}}>Español</option>
+  </select>
+</header>
+<div class="faixa">
+  <h1>{{status.title}}</h1>
+  <p>{{status.intro}}</p>
+</div>
+
+<div class="controles">
+  <div class="seg" role="group" aria-label="{{status.window}}" id="janela">
+    <button type="button" data-janela="1" aria-pressed="true">1 s</button>
+    <button type="button" data-janela="5" aria-pressed="false">5 s</button>
+    <button type="button" data-janela="15" aria-pressed="false">15 s</button>
+    <button type="button" data-janela="60" aria-pressed="false">1 min</button>
+  </div>
+  <span class="ao-vivo" id="ao-vivo"><span class="ponto"></span><span id="ao-vivo-texto"></span></span>
+  <div class="seg"><button type="button" id="pausar" aria-pressed="false">{{status.pause}}</button></div>
+</div>
+
+<div class="layout">
+  <main class="principal" id="principal" aria-live="off"></main>
+  <aside class="lateral" id="lateral"></aside>
+</div>
+
+<footer class="rodape">{{status.footer}} · <a href="https://github.com/ServeRest/ServeRest" target="_blank" rel="noopener">{{status.repo}}</a></footer>
+
+<script type="application/json" id="textos">{{textos}}</script>
+<script src="/status/assets/status.js?v={{version}}"></script>
+</body>
+</html>
