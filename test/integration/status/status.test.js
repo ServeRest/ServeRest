@@ -9,6 +9,9 @@ const en = require('../../../src/swagger/translations/en')
 const { version } = require('../../../package.json')
 
 const ultimoPonto = dados => dados.pontos[dados.pontos.length - 1]
+// No staging e na produção a página não existe: lá os testes conferem a ausência dela.
+const remoto = ['e2e-staging', 'e2e-production'].includes(process.env.TEST_TYPE)
+const soLocal = remoto ? () => {} : describe
 
 // Um app só com o coletor e rotas que respondem o que o teste pede, para cada faixa de status e cada tempo. O relógio
 // anda 1 s por amostra, então as taxas por segundo saem iguais às contagens.
@@ -30,7 +33,7 @@ function appDeTeste (opcoes = {}) {
   return { meu, http: supertest(app) }
 }
 
-describe('/status GET (página de status)', () => {
+soLocal('/status GET (página de status)', () => {
   it('retorna a página em pt-BR por padrão, sem cache, com os textos e os assets da versão', async () => {
     const res = await request.get('/status').expect(200)
     expect(res.headers['content-type']).to.match(/text\/html/)
@@ -59,8 +62,10 @@ describe('/status GET (página de status)', () => {
   })
 })
 
-describe('/status/dados GET', () => {
-  it('retorna a janela de 1 s com os dados do servidor quando a janela pedida não existe', async () => {
+// Os dois testes comparam com o processo do próprio teste (versão do Node e o coletor que ele amostra). No e2e o
+// servidor roda em outro container, com outro Node e outro coletor, então ficam fora dele.
+soLocal('/status/dados GET', () => {
+  it('retorna a janela de 1 s com os dados do servidor quando a janela pedida não existe - @skipE2E', async () => {
     coletor.amostrar()
     const res = await request.get('/status/dados?janela=7').expect(200)
     expect(res.headers['cache-control']).to.equal('no-store')
@@ -72,7 +77,7 @@ describe('/status/dados GET', () => {
     expect(res.body.servidor.noAr).to.be.at.least(0)
   })
 
-  it('conta as requisições da API e deixa de fora as da própria página', async () => {
+  it('conta as requisições da API e deixa de fora as da própria página - @skipE2E', async () => {
     coletor.amostrar()
     await request.get('/usuarios').expect(200)
     await request.get('/rota-que-nao-existe').expect(405)
@@ -203,13 +208,25 @@ describe('coletor da página de status', () => {
   })
 })
 
+if (remoto) {
+  describe('/status no ambiente publicado', () => {
+    it('não existe: a página, os dados e o link na barra só aparecem quando o ServeRest roda localmente', async () => {
+      await request.get('/status').expect(405)
+      await request.get('/status/dados').expect(405)
+      expect((await request.get('/').expect(200)).text).to.not.include('status-link')
+    })
+  })
+}
+
 describe('link da página de status na página inicial', () => {
   const caminhoDoLab = require.resolve('../../../src/lab')
 
-  it('aparece na barra quando o ServeRest roda localmente', async () => {
-    const res = await request.get('/?lang=en').expect(200)
-    expect(res.text).to.include(`<a class="docs-link" id="status-link" href="/status?lang=en" target="_blank" rel="noopener"><span class="docs-long">${en['lab.topbar.status']}</span>`)
-  })
+  if (!remoto) {
+    it('aparece na barra quando o ServeRest roda localmente', async () => {
+      const res = await request.get('/?lang=en').expect(200)
+      expect(res.text).to.include(`<a class="docs-link" id="status-link" href="/status?lang=en" target="_blank" rel="noopener"><span class="docs-long">${en['lab.topbar.status']}</span>`)
+    })
+  }
 
   it('não aparece no serverest.dev, onde a página de status não existe', () => {
     const ambienteOriginal = process.env.ENVIRONMENT
