@@ -2,8 +2,10 @@ const { expect } = require('chai')
 
 const { version } = require('../../../package.json')
 
+const producao = process.env.TEST_TYPE === 'e2e-production'
+
 // A API devolve e-mails e senhas da sandbox e não deve aparecer nos buscadores; a página inicial e os assets
-// do Swagger, sim. O 413 sai do parser do body, que vem antes do rate limiter: se o header vale nele, vale
+// do Swagger, sim, mas só na produção: fora dela toda resposta leva noindex. O 413 sai do parser do body, que vem antes do rate limiter: se o header vale nele, vale
 // também no 429, que só existe no ServeRest online.
 describe('X-Robots-Tag', () => {
   const daApi = [
@@ -42,9 +44,10 @@ describe('X-Robots-Tag', () => {
   ]
 
   indexaveis.forEach(caminho => {
-    it(`${caminho}: sem X-Robots-Tag`, async () => {
+    it(`${caminho}: sem X-Robots-Tag na produção, noindex fora dela`, async () => {
       const { headers } = await request.get(caminho).expect(200)
-      expect(headers).to.not.have.property('x-robots-tag')
+      if (producao) expect(headers).to.not.have.property('x-robots-tag')
+      else expect(headers['x-robots-tag']).to.equal('noindex')
     })
   })
 })

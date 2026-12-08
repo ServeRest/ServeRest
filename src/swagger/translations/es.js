@@ -192,6 +192,8 @@ module.exports = {
   'components.securitySchemes.ApiKeyAuth.description': 'Indica el valor de `Authorization` devuelto por la ruta _/login_',
   'lab.page.title': 'Probar la API | ServeRest',
   'lab.page.description': 'API REST gratuita para practicar pruebas de API: envíe solicitudes, vea el flujo dentro del servidor, el status code y la respuesta, con documentación Swagger.',
+  'lab.swagger.title': 'Documentación de la API (Swagger) | ServeRest',
+  'lab.swagger.description': 'Documentación Swagger de la API REST gratuita de ServeRest para practicar pruebas de API: rutas de usuarios, login, productos y carritos, con ejemplos de solicitud y respuesta.',
   'lab.page.image_alt': 'Logo de ServeRest en blanco sobre fondo morado, con la frase en portugués: API REST gratuita para estudiar pruebas de API',
   'lab.page.heading': 'Probar la API',
   'lab.page.skip_link': 'Ir a la solicitud',
