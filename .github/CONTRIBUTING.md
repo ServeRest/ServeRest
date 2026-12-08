@@ -50,6 +50,7 @@ Você pode contribuir de várias maneiras, sendo as mais conhecidas as seguintes
     - [💥 Dockerfile lint](#-dockerfile-lint)
 - [Entrega contínua](#entrega-contínua)
     - [Deploy em produção: revisão sem tráfego e vigia](#deploy-em-produção-revisão-sem-tráfego-e-vigia)
+    - [Retenção de imagens e arquivos de build no GCP](#retenção-de-imagens-e-arquivos-de-build-no-gcp)
 - [Documentação](#documentação)
 - [Reconhecimento de contribuição](#reconhecimento-de-contribuição)
 
@@ -267,6 +268,23 @@ Rollback manual, para um problema que apareça depois da vigia (as revisões est
 ```
 gcloud run services update-traffic app --region us-central1 --to-revisions <revisão anterior>=100
 ```
+
+### Retenção de imagens e arquivos de build no GCP
+
+As imagens do serverest.dev ficam no Artifact Registry, no repositório `gcr.io` do projeto `serverest`, e cada release, beta ou estável, grava uma imagem nova de cerca de 180 MiB. Para o armazenamento não crescer sem limite, o repositório tem duas regras de limpeza, que o GCP aplica uma vez por dia:
+
+| Regra | Ação |
+|:---|:---|
+| `apagar-mais-de-14-dias` | Apaga qualquer versão, com ou sem tag, criada há mais de 14 dias |
+| `manter-10-recentes` | Mantém as 10 versões mais recentes, mesmo as que têm mais de 14 dias |
+
+A regra que mantém vence a que apaga: a imagem do release em produção e as dos releases anteriores ficam enquanto estiverem entre as 10 mais recentes. Uma imagem apagada não volta: o Artifact Registry não tem lixeira.
+
+Apagar a imagem não quebra revisão nem rollback. O Cloud Run importa a imagem no deploy, e a revisão continua subindo instâncias depois que a imagem sai do registry. O rollback troca o tráfego entre revisões e não busca imagem, e o `reverter-tag-pact.sh` lê o commit no nome da imagem gravado na revisão, sem consultar o registry. O que se perde é criar uma revisão nova a partir de uma imagem antiga: para isso, refaça o release.
+
+O bucket `serverest_cloudbuild` guarda o código que o Cloud Build recebe em cada build (`source/*.tgz`). Ele só é usado durante o build, então uma regra de ciclo de vida apaga os objetos com mais de 30 dias.
+
+Essas regras ficam no GCP e não neste repositório: quem mudar uma delas no console precisa atualizar esta seção.
 
 ## Documentação
 
