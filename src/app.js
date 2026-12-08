@@ -31,8 +31,8 @@ const { fetchLatestRelease, isNewerVersion } = require('./utils/github-release')
 const { buildCustomJsStr, customCss } = require('./swagger')
 const { ARQUIVOS_GRANDES, pastaPrecomprimida } = require('./swagger/arquivos-grandes')
 const { localizeSwaggerDocument } = require('./swagger/translations')
-const { paginaPronta, LAB_ASSETS_DIR } = require('./lab')
-const { robotsTxt, sitemapXml } = require('./lab/buscadores')
+const { cabecalhoDoSwagger, paginaPronta, LAB_ASSETS_DIR } = require('./lab')
+const { robotsTxt, semIndexacaoForaDaProducao, sitemapXml } = require('./lab/buscadores')
 const {
   cacheForaDoLocalhost,
   cacheNoStatic,
@@ -82,6 +82,11 @@ if (paginaDeStatus) {
   app.use(paginaDeStatus.coletor.middleware)
   paginaDeStatus.coletor.iniciar()
 }
+const currentUrl = urlDoAmbiente()
+const serverestUrl = urlDoServerest()
+const ambienteIndexavel = currentUrl === serverestUrl
+// Fora da produção nenhuma resposta deve ser indexada (ver robotsTxt em src/lab/buscadores.js).
+app.use(semIndexacaoForaDaProducao(ambienteIndexavel))
 // A API devolve e-mails e senhas da sandbox, e o Googlebot já pediu o /usuarios. Vem antes de tudo para
 // valer também nos erros do body e no 429; a página inicial e os assets do Swagger seguem indexáveis.
 app.use([...ROTAS_DA_API, '/swagger.json'], (req, res, next) => {
@@ -123,17 +128,14 @@ if (paginaDeStatus) {
   app.use(paginaDeStatus.rotasDoStatus(idiomaDaRequisicao))
 }
 
-const currentUrl = urlDoAmbiente()
-const serverestUrl = urlDoServerest()
-
-swaggerDocument.servers = currentUrl === serverestUrl
+swaggerDocument.servers = ambienteIndexavel
   ? [{ url: serverestUrl }]
   : [{ url: currentUrl }, { url: serverestUrl }]
 
 swaggerDocument.info.version = version
 
 // Com a URL deste ambiente, montados uma vez. Só a produção libera os buscadores.
-const textoDoRobots = robotsTxt(currentUrl, currentUrl === serverestUrl)
+const textoDoRobots = robotsTxt(currentUrl, ambienteIndexavel)
 const textoDoSitemap = sitemapXml(currentUrl)
 
 // O documento como a página inicial o pede, com v: montado e comprimido uma vez por idioma.
@@ -184,14 +186,14 @@ const uiOptions = {
   customJsStr: buildCustomJsStr(version)
 }
 
-function setupDoSwagger (idioma) {
-  return swaggerUi.setup(localizeSwaggerDocument(swaggerDocument, idioma), uiOptions)
+function htmlDoSwagger (idioma) {
+  return cabecalhoDoSwagger(swaggerUi.generateHTML(localizeSwaggerDocument(swaggerDocument, idioma), uiOptions), idioma)
 }
 
 // O swagger-ui-express só preenche o /swagger-ui-init.js quando a página do Swagger é renderizada.
 // Sem esta renderização, quem abre só a página inicial faz o service worker guardar um init vazio
 // e o /swagger fica em branco para essa pessoa até a próxima versão.
-setupDoSwagger('pt-BR')
+htmlDoSwagger('pt-BR')
 
 // O index.html da pasta do Swagger UI é a página de exemplo do pacote, que carrega a Petstore: sob o domínio do
 // ServeRest ele parecia uma página do projeto. O endereço leva à página inicial, com a query (o idioma) junto.
@@ -203,7 +205,7 @@ app.get('/index.html', (req, res) => {
 // Os assets do Swagger UI ficam na raiz: a página em /swagger os referencia com caminho relativo.
 // Os maiores saem comprimidos no build para quem aceita; o resto, como sempre.
 app.use('/', servirPrecomprimidos(pastaPrecomprimida(), ARQUIVOS_GRANDES), swaggerUi.serve)
-app.get('/swagger', (req, res, next) => {
+app.get('/swagger', (req, res) => {
   // A mesma rota atende /swagger/ e /SWAGGER; com a barra final os assets relativos não carregariam.
   if (req.path !== '/swagger') {
     const inicioDaQuery = req.originalUrl.indexOf('?')
@@ -211,7 +213,7 @@ app.get('/swagger', (req, res, next) => {
     return res.redirect(302, '/swagger' + query)
   }
   res.set('Cache-Control', 'no-cache, max-age=0')
-  return setupDoSwagger(idiomaDaRequisicao(req))(req, res, next)
+  return res.send(htmlDoSwagger(idiomaDaRequisicao(req)))
 })
 app.use('/favicon.ico', express.static(join(__dirname, '../docs/favicon.png'), { setHeaders: cacheNoStatic }))
 app.use('/flags', express.static(join(__dirname, '../docs/flags'), { setHeaders: cacheNoStatic }))
