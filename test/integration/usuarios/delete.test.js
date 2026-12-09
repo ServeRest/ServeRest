@@ -1,5 +1,7 @@
 const chai = require('chai')
 const { faker } = require('@faker-js/faker')
+
+const utils = require('../utils')
 const sandbox = require('sinon').createSandbox()
 
 const rotaUsuarios = '/usuarios'
@@ -11,7 +13,7 @@ describe(rotaUsuarios + ' DELETE', () => {
   it('Registro excluído com sucesso', async () => {
     const { body } = await request.post(rotaUsuarios).send({
       nome: faker.person.firstName() + ' ' + faker.person.lastName(),
-      email: faker.internet.email(),
+      email: utils.emailAleatorio(),
       password: faker.internet.password(),
       administrador: `${faker.helpers.arrayElement([true, false])}`
     }).expect(201)
