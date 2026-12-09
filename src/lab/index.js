@@ -7,6 +7,7 @@ const { version } = require('../../package.json')
 const { enderecosDaDocumentacao, enderecosDaPagina } = require('./buscadores')
 const { prepararResposta } = require('./entrega')
 const { aplicacaoExecutandoLocalmente, urlDoAmbiente } = require('../utils/ambiente')
+const { LOAD_TEST_DETECTED } = require('../utils/constants')
 const ptBr = require('../swagger/translations/pt-BR')
 const en = require('../swagger/translations/en')
 const es = require('../swagger/translations/es')
@@ -124,7 +125,7 @@ function valoresDaCarga (language, values) {
   return {
     'load.notice': `<b>${values['lab.load.online_strong']}</b> ${values['lab.load.online_text']}`,
     'load.status_where': `<p>${values['lab.load.status_where']}</p>`,
-    'load.hit': `<span><b>${values['lab.load.hit_online_strong']}</b> ${values['lab.load.hit_online_text']}</span><button class="btn btn-primary" type="button" id="carga-hit-open" aria-haspopup="dialog" aria-controls="carga-dlg">${values['lab.load.hit_online_action']}</button>`
+    'load.hit': `<span><b>${values['lab.load.hit_online_strong']}</b> ${values['lab.load.hit_online_text']}</span><button class="btn btn-primary" type="button" id="carga-hit-open" aria-haspopup="dialog" aria-controls="carga-dlg" data-mensagem="${escapeHtml(LOAD_TEST_DETECTED)}">${values['lab.load.hit_online_action']}</button>`
   }
 }
 

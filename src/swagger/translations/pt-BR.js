@@ -685,7 +685,7 @@ module.exports = {
   'lab.load.online_strong': 'Não aqui no serverest.dev.',
   'lab.load.online_text': 'Ele é um servidor só, usado por todo mundo ao mesmo tempo: cada IP pode fazer 300 requisições a cada 30 segundos, e quem passa recebe 429. Na sua máquina não há limite, o servidor é só seu, e você vê o lado de dentro.',
   'lab.load.local_strong': 'Você já está rodando o ServeRest na sua máquina.',
-  'lab.load.local_text': 'Aqui não há limite e o servidor é só seu: pode mandar carga à vontade.',
+  'lab.load.local_text': 'Sem o --ratelimit, aqui não há limite e o servidor é só seu: pode mandar carga à vontade.',
   'lab.load.run_title': 'Rode o ServeRest na sua máquina',
   'lab.load.run_how': 'Como rodar',
   'lab.load.copy': 'Copiar',

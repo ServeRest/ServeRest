@@ -662,7 +662,7 @@
         el('p', { class: 'gw-lead', text: t('lab.guide.welcome_lead') + ' ' + t('lab.guide.welcome_pick') })),
       el('div', { class: 'gw-body' },
         el('div', { class: 'gw-paths' }, path('learn', 'lab.guide.learn.name'), path('tour', 'lab.guide.tour.name'),
-          el('button', { type: 'button', class: 'gw-path', 'data-path': 'load', 'aria-haspopup': 'dialog', onclick: event => openLoadPanel(event.currentTarget) },
+          el('button', { type: 'button', class: 'gw-path', 'data-path': 'load', 'aria-haspopup': 'dialog', onclick: openLoadFromCard },
             el('span', { class: 'guide-icon' }, drawIcon('load', '20')), el('strong', { text: t('lab.guide.load.name') }),
             el('span', { class: 'gw-steps' }, el('b', { 'aria-hidden': 'true', text: '→' })))),
         el('div', { class: 'gw-foot' }, el('button', { type: 'button', class: 'gw-no', text: t('lab.guide.card_no'), onclick: dismissGuideCard }))))
@@ -670,6 +670,16 @@
 
   // "Não, obrigado": o cartão sai de vez, o foco vai para a primeira linha do Resultado vazio e um aviso diz
   // onde o guia continua.
+  // Como os outros caminhos, o do teste de carga conta como guia aberto: o cartão sai e não volta.
+  function openLoadFromCard (event) {
+    // O cartão sai antes de o painel abrir: ao fechar, o foco vai ao "Teste de carga" da barra, e não a um botão
+    // que não existe mais.
+    event.currentTarget.blur()
+    writeLocal(GUIDE_KEY, 'opened')
+    if ($('guide-card')) $('guide-card').remove()
+    openLoadPanel($('carga-open'))
+  }
+
   function dismissGuideCard () {
     writeLocal(GUIDE_KEY, 'dismissed')
     $('result-empty-first').focus()
@@ -776,9 +786,20 @@
   }
 
   // O aviso do 429 fica sob o cabeçalho do Resultado só com o veredito de um 429 à vista, inclusive vindo do
-  // Histórico; até o veredito não aparece (D29).
+  // Histórico; até o veredito não aparece (D29). Online, o servidor também responde 429 no orçamento de dados e no
+  // limite de todos os clientes somados: o aviso vale só para o limite por IP, cuja mensagem vem no botão.
   function paintLoadHit (record, pending) {
-    $('carga-hit').hidden = !record || pending || !!record.error || record.status !== 429
+    const online = $('carga-hit-open')
+    $('carga-hit').hidden = !record || pending || !!record.error || record.status !== 429 ||
+      (!!online && messageOf(record) !== online.getAttribute('data-mensagem'))
+  }
+
+  function messageOf (record) {
+    try {
+      return JSON.parse(record.bodyText).message
+    } catch (error) {
+      return null
+    }
   }
 
   /* ---------- Documento OpenAPI ---------- */

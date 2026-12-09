@@ -2,6 +2,7 @@ const { expect } = require('chai')
 
 const ptBr = require('../../../src/swagger/translations/pt-BR')
 const en = require('../../../src/swagger/translations/en')
+const { LOAD_TEST_DETECTED } = require('../../../src/utils/constants')
 
 const remoto = ['e2e-staging', 'e2e-production'].includes(process.env.TEST_TYPE)
 const caminhoDoLab = require.resolve('../../../src/lab')
@@ -43,6 +44,8 @@ describe('Painel "Teste de carga" da página inicial', () => {
     expect(pagina).to.include('<code>http://localhost:3000/status</code>')
     expect(pagina).to.not.include('href="/status?')
     expect(pagina).to.include('id="carga-hit-open" aria-haspopup="dialog" aria-controls="carga-dlg"')
+    // O aviso do 429 só vale para o limite por IP: o botão leva a mensagem dele para a página comparar.
+    expect(pagina).to.include(`data-mensagem="${LOAD_TEST_DETECTED}"`)
   })
 
   if (!remoto) {
