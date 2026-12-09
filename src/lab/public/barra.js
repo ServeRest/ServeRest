@@ -195,8 +195,8 @@ window.ServeRestBarra = (function () {
 
   /* ---------- Telefone ---------- */
 
-  // Com "Mais opções" à vista (CSS, abaixo de 640 px), as preferências, a documentação, as abas das páginas e a
-  // versão mudam para o menu: os mesmos elementos, e a ordem do DOM segue a da tela.
+  // Com "Mais opções" à vista (CSS, abaixo de 640 px), as preferências, o "Teste de carga", a documentação, as abas
+  // das páginas e a versão mudam para o menu: os mesmos elementos, e a ordem do DOM segue a da tela.
   let phoneBar = null
   function placeBarItems () {
     const phone = $('more-btn').getClientRects().length > 0
@@ -207,19 +207,21 @@ window.ServeRestBarra = (function () {
     // pode já ter escondido o controle e mandado o foco ao body: vale o último foco que a página lembra.
     const lembrado = opcoes.ultimoFoco()
     const focused = document.activeElement === document.body && lembrado && lembrado.isConnected ? lembrado : document.activeElement
-    // As abas das páginas só existem quando o ServeRest roda localmente.
+    // As abas das páginas só existem quando o ServeRest roda localmente; o "Teste de carga", só na página inicial.
     const tabs = $('status-link')
-    const moved = ['prefs', 'docs-link', 'version-box', 'more-menu'].some(id => $(id).contains(focused)) || (tabs && tabs.contains(focused)) ? focused : null
+    const carga = $('carga-open')
+    const moved = ['prefs', 'docs-link', 'version-box', 'more-menu'].some(id => $(id).contains(focused)) || [tabs, carga].some(item => item && item.contains(focused)) ? focused : null
     closeMenu(false)
     opcoes.antesDeMover()
     if (phone) {
       $('more-sep').before($('prefs'))
-      $('more-menu').append(...[tabs, $('docs-link'), $('version-box')].filter(Boolean))
+      $('more-menu').append(...[tabs, carga, $('docs-link'), $('version-box')].filter(Boolean))
     } else {
       $('brand').append($('version-box'))
       if (tabs) $('brand').after(tabs)
       const guia = $('guide-open')
-      ;(guia || tabs || $('brand')).after($('docs-link'))
+      if (carga) guia.after(carga)
+      ;(carga || guia || tabs || $('brand')).after($('docs-link'))
       $('lang-btn').parentNode.after($('prefs'))
     }
     if (!moved || document.activeElement === moved) return

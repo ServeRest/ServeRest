@@ -4,7 +4,7 @@ const sinon = require('sinon')
 const supertest = require('supertest')
 const { RateLimiterMemory, RateLimiterRes } = require('rate-limiter-flexible')
 
-const { BYTES_POR_HORA, criarLimitador, criarOrcamentoDeBytes, criarRateLimiter } = require('../../src/middlewares/rate-limiter')
+const { BYTES_POR_HORA, criarLimitador, criarOrcamentoDeBytes, criarRateLimiter, limitePorIp } = require('../../src/middlewares/rate-limiter')
 const { DOWNLOAD_LIMIT_EXCEEDED, LOAD_TEST_DETECTED, SERVER_BUSY } = require('../../src/utils/constants')
 
 // O middleware fica desligado no localhost e nos testes; aqui o mesmo 429 sai de um app com limites pequenos e
@@ -117,6 +117,10 @@ describe('Resposta 429 do rate limiter', () => {
 
     it('a mensagem do orçamento cita o mesmo valor que o limite aplica', () => {
       expect(DOWNLOAD_LIMIT_EXCEEDED).to.include(`até ${BYTES_POR_HORA / (1024 * 1024)} MiB por hora`)
+    })
+
+    it('a mensagem do teste de carga cita o mesmo limite por IP que o servidor aplica', () => {
+      expect(LOAD_TEST_DETECTED).to.include(`passou de ${limitePorIp.points} requisições em ${limitePorIp.duration} segundos`)
     })
   })
 

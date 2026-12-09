@@ -14,7 +14,7 @@
   // O que o guia lê da página. Um teste de unidade confere que cada um ainda existe em page.html ou app.js, e
   // que todo seletor deste arquivo usa só o que está aqui: trocar um nome quebra o teste, não o guia.
   const HOOKS = {
-    ids: ['guide-open', 'announcer', 'lab-texts', 'side-tab-rotas', 'side-tab-historico', 'routes-toggle', 'filter',
+    ids: ['guide-open', 'carga-open', 'announcer', 'lab-texts', 'side-tab-rotas', 'side-tab-historico', 'routes-toggle', 'filter',
       'request', 'run', 'run-mode', 'run-menu', 'run-split', 'auth-group', 'auth-input', 'auth-undo', 'auth-discard',
       'body-restore', 'sec-responses', 'shown', 'flow', 'flow-title', 'tl-pop', 'res-tab-resposta', 'res-body-area',
       'use-token', 'token-done', 'history', 'history-body', 'replay'],
@@ -970,7 +970,8 @@
 
   const ICONS = {
     learn: '<path d="M4 8h12l-3-3M20 16H8l3 3"/>',
-    tour: '<circle cx="12" cy="12" r="8"/><path d="M15 9l-2 5-4 1 2-5z"/>'
+    tour: '<circle cx="12" cy="12" r="8"/><path d="M15 9l-2 5-4 1 2-5z"/>',
+    load: '<path d="M3.3 17.25a9 9 0 1 1 17.4 0M12 15.3 16.5 9"/><circle cx="12" cy="15.9" r="1.2"/>'
   }
 
   // Um caminho como cartão: ícone, nome, o que ele mostra e quantos passos tem.
@@ -983,6 +984,20 @@
     meta.append(el('span', '', fill('lab.guide.count', { count: path.steps.length })), el('span', '', '→'))
     meta.lastChild.setAttribute('aria-hidden', 'true')
     item.append(icon, el('strong', '', t(path.name)), el('span', '', t(path.about)), meta)
+    return item
+  }
+
+  // O terceiro caminho não é um passeio pela página: ele leva ao painel "Teste de carga", então não tem contagem
+  // de passos, só a seta.
+  function loadCard () {
+    const item = button('guide-path')
+    item.setAttribute('data-path', 'load')
+    const icon = el('span', 'guide-icon')
+    icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS.load + '</svg>'
+    const meta = el('span', 'guide-meta')
+    meta.append(el('span', '', '→'))
+    meta.lastChild.setAttribute('aria-hidden', 'true')
+    item.append(icon, el('strong', '', t('lab.guide.load.name')), el('span', '', t('lab.guide.load.about')), meta)
     return item
   }
 
@@ -1020,7 +1035,7 @@
     return item
   }
 
-  // Abrir, ou voltar do primeiro passo: as boas-vindas, sem destaque, com os dois caminhos.
+  // Abrir, ou voltar do primeiro passo: as boas-vindas, sem destaque, com os dois caminhos e o do teste de carga.
   async function showWelcome () {
     await screen(() => {
       G.mode = 'welcome'
@@ -1029,7 +1044,7 @@
       G.sig = ''
       setHead([t('lab.guide.open')], 0, 0, t('lab.guide.welcome_title'))
       setBrand(true, t('lab.guide.welcome_lead'))
-      part('body').replaceChildren(el('p', '', t('lab.guide.welcome_text')), el('h3', 'guide-sect', t('lab.guide.welcome_pick')), pathCard(LEARN), pathCard(TOUR),
+      part('body').replaceChildren(el('p', '', t('lab.guide.welcome_text')), el('h3', 'guide-sect', t('lab.guide.welcome_pick')), pathCard(LEARN), pathCard(TOUR), loadCard(),
         el('p', 'guide-note', t('lab.guide.welcome_note')))
       part('foot').replaceChildren()
       part('exit-hint').hidden = true
@@ -1278,6 +1293,13 @@
   }
 
   async function onCardClick (event) {
+    // O painel do teste de carga é da página: o guia fecha (o foco volta a "Como usar") e o botão da barra o abre.
+    // Como nos outros caminhos, o clique não vale enquanto a tela troca.
+    if (event.target.closest('.guide-path[data-path="load"]')) {
+      if (G.going || G.moving) return
+      close()
+      return $('carga-open').click()
+    }
     const picked = event.target.closest('.guide-path')
     if (picked) {
       // Enquanto a tela troca, o clique não vale: nada muda (nem o caminho, nem o que já foi feito).

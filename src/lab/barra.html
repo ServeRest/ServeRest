@@ -1,5 +1,5 @@
 <!-- Barra do topo da página inicial e da página de status (src/lab/barra.html): marca, abas das páginas, "Como usar"
-     (só na inicial), documentação, idioma e preferências. No telefone a versão,
+     e "Teste de carga" (só na inicial), documentação, idioma e preferências. No telefone a versão, "Teste de carga",
      a documentação e as preferências vão para "Mais opções" (barra.js, placeBarItems). Os idiomas são links
      comuns, que funcionam antes do script. -->
 <header class="topbar">
@@ -16,6 +16,7 @@
     {{topbar.status}}
     <!-- só na página inicial -->
     <button class="guide-open" type="button" id="guide-open" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.2 6.2a1.9 1.9 0 1 1 2.6 1.75c-.5.22-.8.6-.8 1.15v.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".9" fill="currentColor"/></svg><span class="guide-label">{{lab.guide.open}}</span></button>
+    <button class="guide-open carga-open" type="button" id="carga-open" aria-haspopup="dialog" aria-controls="carga-dlg"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.2 11.5a6 6 0 1 1 11.6 0"/><path d="M8 10.2 11 6"/><circle cx="8" cy="10.6" r="1" fill="currentColor"/></svg><span class="carga-label">{{lab.load.open}}</span></button>
     <!-- /só na página inicial -->
     <a class="docs-link" id="docs-link" href="/swagger?lang={{lang}}" target="_blank" rel="noopener"><span class="docs-long">{{lab.topbar.docs_full}}</span><span class="docs-short" aria-hidden="true">Swagger</span><span class="m-arrow" aria-hidden="true">↗</span><span class="sr-only"> {{lab.link.new_tab}}</span></a>
     <div class="bar-end" id="bar-end">
