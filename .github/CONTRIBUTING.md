@@ -194,9 +194,11 @@ Execute `npm run commit` para ter um painel interativo que permite seguir o padr
 
 > O commit é abortado caso esse padrão não seja seguido
 
+O commitlint também roda no CI, sobre os commits de cada push no `beta` e na `trunk`, e recusa a primeira linha com mais de 100 caracteres. No merge pelo GitHub, o título digitado no merge (com o ` (#N)` que o GitHub acrescenta) vira essa primeira linha. Um commit recusado faz o job `release` ser pulado: na `trunk`, o release estável não sai e a produção não recebe o deploy.
+
 ### 💥 Dockerfile lint
 
-É utilizado o linter [Hadolint - Haskell Dockerfile Linter](https://github.com/hadolint/hadolint) para garantir que os Dockerfile de [produção,desenvolvimento](../Dockerfile), [teste](../test/Dockerfile.test) e de [teste de infra](../Dockerfile) seguem as melhores práticas em sua estrutura.
+É utilizado o linter [Hadolint - Haskell Dockerfile Linter](https://github.com/hadolint/hadolint) para garantir que os Dockerfile de [produção e desenvolvimento](../Dockerfile), [serverest.dev](../Dockerfile.gcloud) e [teste](../test/Dockerfile.test) seguem as melhores práticas em sua estrutura.
 
 ---
 
