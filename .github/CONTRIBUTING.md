@@ -279,11 +279,11 @@ As imagens do serverest.dev ficam no Artifact Registry, no repositório `gcr.io`
 | Regra | Ação |
 |:---|:---|
 | `apagar-mais-de-14-dias` | Apaga qualquer versão, com ou sem tag, criada há mais de 14 dias |
-| `manter-10-recentes` | Mantém as 10 versões mais recentes, mesmo as que têm mais de 14 dias |
+| `manter-10-recentes` | Mantém as 10 versões mais recentes de cada imagem (pacote), mesmo as que têm mais de 14 dias |
 
 A regra que mantém vence a que apaga: a imagem do release em produção e as dos releases anteriores ficam enquanto estiverem entre as 10 mais recentes. Uma imagem apagada não volta: o Artifact Registry não tem lixeira.
 
-Apagar a imagem não quebra a revisão que serve o tráfego: o Cloud Run importa a imagem no deploy e mantém a cópia dela enquanto a revisão serve tráfego ([documentação](https://cloud.google.com/run/docs/deploying)). Para a revisão anterior, que fica com 0% depois da promoção, a documentação não garante a cópia, então o rollback depende de a imagem dela ainda estar no registry. Ela está enquanto o release anterior de produção ficar entre as 10 versões mais recentes; se entre dois releases estáveis houver 9 betas ou mais e o anterior tiver mais de 14 dias, a imagem dele é apagada, e aí o rollback para essa revisão pode não conseguir subir instância. O `reverter-tag-pact.sh` lê o commit no nome da imagem gravado na revisão e não consulta o registry. Criar uma revisão nova a partir de uma imagem apagada não é possível: para isso, refaça o release.
+Apagar a imagem não quebra a revisão que serve o tráfego: o Cloud Run importa a imagem no deploy e mantém a cópia dela enquanto a revisão serve tráfego ([documentação](https://cloud.google.com/run/docs/deploying)). Para a revisão anterior, que fica com 0% depois da promoção, a documentação não garante a cópia, então o rollback depende de a imagem dela ainda estar no registry. Ela está enquanto o release anterior de produção ficar entre as 10 versões mais recentes; se depois dele houver 10 versões mais novas da imagem (cada release, beta ou estável, cria uma) e ele tiver mais de 14 dias, a imagem dele é apagada, e aí o rollback para essa revisão pode não conseguir subir instância (não verificado). O `reverter-tag-pact.sh` lê o commit no nome da imagem gravado na revisão e não consulta o registry. Criar uma revisão nova a partir de uma imagem apagada não é possível: para isso, refaça o release.
 
 O bucket `serverest_cloudbuild` guarda o código que o Cloud Build recebe em cada build (`source/*.tgz`). Ele só é usado durante o build, então uma regra de ciclo de vida apaga os objetos com mais de 30 dias.
 
