@@ -4,7 +4,7 @@ const { readFileSync } = require('fs')
 const { join } = require('path')
 
 const { version } = require('../../package.json')
-const { enderecosDaPagina } = require('./buscadores')
+const { enderecosDaDocumentacao, enderecosDaPagina } = require('./buscadores')
 const { prepararResposta } = require('./entrega')
 const { aplicacaoExecutandoLocalmente, urlDoAmbiente } = require('../utils/ambiente')
 const ptBr = require('../swagger/translations/pt-BR')
@@ -57,6 +57,7 @@ function textsJson (translations) {
 // instâncias das parceiras não se anunciam como a produção.
 const BASE = urlDoAmbiente()
 const ENDERECOS = enderecosDaPagina(BASE)
+const ENDERECOS_DA_DOCUMENTACAO = enderecosDaDocumentacao(BASE)
 // O og:locale pede idioma_PAÍS: o país é o da bandeira de cada idioma no seletor.
 const OG_LOCALE = { 'pt-BR': 'pt_BR', en: 'en_GB', es: 'es_PE' }
 
@@ -146,6 +147,25 @@ function paginaPronta (language, notice) {
   return paginasProntas.get(chave)
 }
 
+// O swagger-ui-express monta o HTML do /swagger com lang="en" e um title fixo. Aqui entram o idioma, o título, a
+// descrição, o canonical e os hreflang, como no head da página inicial. Um marcador que sumir numa versão nova do
+// pacote derruba o servidor ao carregar, e não sai uma página sem head.
+function cabecalhoDoSwagger (html, language) {
+  const valores = valuesByLanguage[language]
+  if (!html.includes('<html lang="en">') || !/<title>[^<]*<\/title>/.test(html)) {
+    throw new Error('HTML do Swagger sem os marcadores esperados do head')
+  }
+  const head = [
+    `<meta name="description" content="${valores['lab.swagger.description']}">`,
+    `<link rel="canonical" href="${escapeHtml(ENDERECOS_DA_DOCUMENTACAO[language])}">`,
+    ...['pt-BR', 'en', 'es'].map(code => `<link rel="alternate" hreflang="${code}" href="${escapeHtml(ENDERECOS_DA_DOCUMENTACAO[code])}">`),
+    `<link rel="alternate" hreflang="x-default" href="${escapeHtml(ENDERECOS_DA_DOCUMENTACAO['pt-BR'])}">`
+  ].map(linha => `\n  ${linha}`).join('')
+  return html
+    .replace('<html lang="en">', () => `<html lang="${language}">`)
+    .replace(/<title>[^<]*<\/title>/, () => `<title>${valores['lab.swagger.title']}</title>${head}`)
+}
+
 // Os valores da barra do topo para outra página que a reaproveita (a de status): textos, bandeiras, o script das
 // preferências e a versão.
 function valoresDaBarra (language, pageVersion) {
@@ -161,6 +181,7 @@ module.exports = {
   BARRA_DO_STATUS,
   LAB_ASSETS_DIR,
   abasDasPaginas,
+  cabecalhoDoSwagger,
   valoresDaBarra,
   paginaPronta,
   renderLabPage,

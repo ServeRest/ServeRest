@@ -50,6 +50,7 @@ Você pode contribuir de várias maneiras, sendo as mais conhecidas as seguintes
     - [💥 Dockerfile lint](#-dockerfile-lint)
 - [Entrega contínua](#entrega-contínua)
     - [Deploy em produção: revisão sem tráfego e vigia](#deploy-em-produção-revisão-sem-tráfego-e-vigia)
+    - [Retenção de imagens e arquivos de build no GCP](#retenção-de-imagens-e-arquivos-de-build-no-gcp)
 - [Documentação](#documentação)
 - [Reconhecimento de contribuição](#reconhecimento-de-contribuição)
 
@@ -155,11 +156,14 @@ Para aprofundar sobre como funciona os testes de mutação, leia o meu texto '[T
 
 ### 💥 Teste de infra
 
-[![Go Reference](https://pkg.go.dev/badge/github.com/gruntwork-io/terratest.svg)](https://pkg.go.dev/github.com/gruntwork-io/terratest)
+O teste de infra constrói as duas imagens de produção e confere o container rodando:
 
-É utilizado o [Terratest](https://terratest.gruntwork.io/) para realizar teste de infraestrutura, validando comportamento da imagem docker durante sua execução.
+| Imagem | O que é conferido |
+|---|---|
+| Docker Hub (`Dockerfile`) | ajuda da linha de comando, `/version` igual ao `package.json` e gravação na base de dados |
+| serverest.dev (`Dockerfile.gcloud`) | `/version`, usuário 10001 sem root, `node` sem processo do `npm`, gravação na base mas não no código e memória parada abaixo de 60% dos 256 MiB do Cloud Run |
 
-Para rodar o teste de infra e validar o `docker build` de produção, execute o comando `make test-infra`.
+Para rodar o teste de infra, execute o comando `make test-infra`. Ele usa o Docker da sua máquina e o Node.js, com as dependências instaladas por `npm ci`.
 
 > Para saber mais sobre teste de infraestrutura recomendo o texto [What Is Infrastructure Testing And Why Is It Needed](https://www.softwaretestinghelp.com/infrastructure-testing-tutorial/).
 
@@ -267,6 +271,23 @@ Rollback manual, para um problema que apareça depois da vigia (as revisões est
 ```
 gcloud run services update-traffic app --region us-central1 --to-revisions <revisão anterior>=100
 ```
+
+### Retenção de imagens e arquivos de build no GCP
+
+As imagens do serverest.dev ficam no Artifact Registry, no repositório `gcr.io` do projeto `serverest`, e cada release, beta ou estável, grava uma imagem nova de cerca de 180 MiB. Para o armazenamento não crescer sem limite, o repositório tem duas regras de limpeza, que o GCP aplica uma vez por dia:
+
+| Regra | Ação |
+|:---|:---|
+| `apagar-mais-de-14-dias` | Apaga qualquer versão, com ou sem tag, criada há mais de 14 dias |
+| `manter-10-recentes` | Mantém as 10 versões mais recentes de cada imagem (pacote), mesmo as que têm mais de 14 dias |
+
+A regra que mantém vence a que apaga: a imagem do release em produção e as dos releases anteriores ficam enquanto estiverem entre as 10 mais recentes. Uma imagem apagada não volta: o Artifact Registry não tem lixeira.
+
+Apagar a imagem não quebra a revisão que serve o tráfego: o Cloud Run importa a imagem no deploy e mantém a cópia dela enquanto a revisão serve tráfego ([documentação](https://cloud.google.com/run/docs/deploying)). Para a revisão anterior, que fica com 0% depois da promoção, a documentação não garante a cópia, então o rollback depende de a imagem dela ainda estar no registry. Ela está enquanto o release anterior de produção ficar entre as 10 versões mais recentes; se depois dele houver 10 versões mais novas da imagem (cada release, beta ou estável, cria uma) e ele tiver mais de 14 dias, a imagem dele é apagada, e aí o rollback para essa revisão pode não conseguir subir instância (não verificado). O `reverter-tag-pact.sh` lê o commit no nome da imagem gravado na revisão e não consulta o registry. Criar uma revisão nova a partir de uma imagem apagada não é possível: para isso, refaça o release.
+
+O bucket `serverest_cloudbuild` guarda o código que o Cloud Build recebe em cada build (`source/*.tgz`). Ele só é usado durante o build, então uma regra de ciclo de vida apaga os objetos com mais de 30 dias.
+
+Essas regras ficam no GCP e não neste repositório: quem mudar uma delas no console precisa atualizar esta seção.
 
 ## Documentação
 

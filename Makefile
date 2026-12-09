@@ -56,7 +56,7 @@ test-mutation:
 	@docker compose up --abort-on-container-exit --build test-mutation
 
 test-infra:
-	@docker compose up --abort-on-container-exit --build test-infra
+	@npm run test:infra
 
 # COMANDOS DE TESTE PÓS DEPLOY \/
 
