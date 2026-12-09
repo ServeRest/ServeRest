@@ -94,8 +94,6 @@ jobs:
       run: docker run --rm -i hadolint/hadolint < Dockerfile.gcloud
     - name: Validate dev dockerfile (Dockerfile.test)
       run: docker run --rm -i hadolint/hadolint < test/Dockerfile.test
-    - name: Validate terratest dockerfile (Dockerfile.terratest)
-      run: docker run --rm -i hadolint/hadolint < test/infra/Dockerfile.terratest
 
   test-unit:
 
@@ -305,7 +303,12 @@ jobs:
     steps:
     - name: Project checkout
       uses: actions/checkout@v7
-    - run: docker compose build test-infra
+    - name: Node.js Setup
+      uses: actions/setup-node@v7
+      with:
+        node-version: 22
+    - name: Installation of Node.js dependencies
+      run: npm ci
     - name: Run infra test
-      run: make test-infra
+      run: npm run test:infra
 
