@@ -16,8 +16,9 @@ function docker (...args) {
   return execFileSync('docker', args, { cwd: RAIZ, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
 }
 
+// Mesma plataforma do Cloud Run: numa máquina ARM, o node da imagem seria ARM e o datadog-init, que é amd64, não rodaria.
 function construir (dockerfile, tag) {
-  docker('build', '--quiet', '--file', dockerfile, '--tag', tag, '.')
+  docker('build', '--quiet', '--platform', 'linux/amd64', '--file', dockerfile, '--tag', tag, '.')
 }
 
 async function esperarResposta (base) {
