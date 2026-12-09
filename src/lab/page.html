@@ -93,6 +93,9 @@
     <div class="zone-head"><h2 class="zone-title" id="result-title">{{lab.result.title}}</h2><span class="tag result-origin" id="result-origin" hidden></span><a class="result-edit" id="result-edit" href="#request-zone" hidden>{{lab.result.edit}}</a></div>
     <div class="result-empty" id="result-empty" tabindex="-1"></div>
     <p class="shown" id="shown" tabindex="-1" aria-describedby="result-origin" hidden></p>
+    <!-- Com um 429 à vista, o convite para o teste de carga na máquina (app.js, paintLoadHit); o texto vem do
+         servidor, que sabe se o ServeRest roda localmente. -->
+    <div class="carga-hit" id="carga-hit" hidden>{{load.hit}}</div>
     <section class="flow" id="flow" hidden>
       <div class="band">
         <h3 class="band-title"><button class="flow-toggle" type="button" id="flow-title" aria-expanded="true" aria-controls="flow-body"></button></h3>
@@ -161,6 +164,66 @@
     </div>
   </div>
 </footer>
+<!-- Painel "Teste de carga" (app.js, seção Teste de carga). Abre pela barra, pelo terceiro caminho do guia e pelo
+     aviso do 429. O aviso do topo, o passo 2 e o aviso do 429 dependem de onde o ServeRest roda (src/lab/index.js).
+     Com o painel aberto o resto da página fica inert, então ele tem a própria região de anúncios. Os links do
+     rodapé vêm de app.js (os endereços não ficam na marcação). -->
+<dialog class="carga-dlg" id="carga-dlg" aria-labelledby="carga-title">
+  <div class="carga-head">
+    <div class="carga-kicker"><span>{{lab.load.open}}</span><button class="carga-close" type="button" id="carga-close">{{lab.load.close}} <span aria-hidden="true">×</span></button></div>
+    <h2 class="carga-title" id="carga-title">{{lab.load.title}}</h2>
+    <p class="carga-lead">{{lab.load.lead}}</p>
+  </div>
+  <div class="carga-body">
+    <p class="carga-notice" id="carga-notice">{{load.notice}}</p>
+    <ol class="carga-steps">
+      <li class="carga-step">
+        <h3>{{lab.load.run_title}}</h3>
+        <div class="carga-tabs" role="group" aria-label="{{lab.load.run_how}}"><button type="button" data-cmd="npx serverest" aria-pressed="true">npm</button><button type="button" data-cmd="docker run -p 3000:3000 paulogoncalvesbh/serverest:latest" aria-pressed="false">Docker</button></div>
+        <div class="carga-code"><pre id="carga-run">npx serverest</pre><button class="btn btn-copy carga-copy" type="button" data-copy="carga-run" aria-label="{{lab.load.copy_run}}">{{lab.load.copy}}</button></div>
+      </li>
+      <li class="carga-step">
+        <h3>{{lab.load.status_title}}</h3>
+        <p>{{lab.load.status_shows}}</p>
+        <ul class="carga-list"><li>{{lab.load.status_client}}</li><li>{{lab.load.status_why}}</li><li>{{lab.load.status_data}}</li></ul>
+        <p>{{lab.load.status_note}}</p>
+        {{load.status_where}}
+      </li>
+      <li class="carga-step">
+        <h3>{{lab.load.send_title}}</h3>
+        <p>{{lab.load.send_text}}</p>
+        <div class="carga-code"><pre id="carga-k6">import http from 'k6/http'
+import { check, sleep } from 'k6'
+
+export const options = {
+  stages: [
+    { duration: '30s', target: 20 }, <span class="carga-c">// {{lab.load.k6_up}}</span>
+    { duration: '1m', target: 20 },  <span class="carga-c">// {{lab.load.k6_hold}}</span>
+    { duration: '30s', target: 0 }   <span class="carga-c">// {{lab.load.k6_down}}</span>
+  ],
+  thresholds: { http_req_duration: ['p(95)&lt;500'] }
+}
+
+export default function () {
+  const res = http.get('http://localhost:3000/usuarios')
+  check(res, { 'status 200': (r) =&gt; r.status === 200 })
+  sleep(1)
+}</pre><button class="btn btn-copy carga-copy" type="button" data-copy="carga-k6" aria-label="{{lab.load.copy_script}}">{{lab.load.copy}}</button></div>
+      </li>
+      <li class="carga-step">
+        <h3>{{lab.load.limit_title}}</h3>
+        <p>{{lab.load.limit_text}}</p>
+        <div class="carga-code"><pre id="carga-limit">npx serverest --ratelimit 50/10</pre><button class="btn btn-copy carga-copy" type="button" data-copy="carga-limit" aria-label="{{lab.load.copy_limit}}">{{lab.load.copy}}</button></div>
+      </li>
+      <li class="carga-step">
+        <h3>{{lab.load.share_title}} <span class="carga-soon">{{lab.load.soon}}</span></h3>
+        <p>{{lab.load.share_text}}</p>
+      </li>
+    </ol>
+    <ul class="carga-links" id="carga-links"></ul>
+  </div>
+  <p class="sr-only" id="carga-live" aria-live="polite"></p>
+</dialog>
 <p class="sr-only" id="announcer" aria-live="polite"></p>
 
 <script type="application/json" id="lab-texts">{{texts}}</script>

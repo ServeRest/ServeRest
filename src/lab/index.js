@@ -13,7 +13,7 @@ const es = require('../swagger/translations/es')
 
 const LAB_ASSETS_DIR = join(__dirname, 'public')
 // A barra do topo é a mesma na página inicial e na de status; os trechos entre os marcadores "só na página
-// inicial" (o "Como usar" e a linha de opinião) saem na de status.
+// inicial" (o "Como usar", o "Teste de carga" e a linha de opinião) saem na de status.
 const SO_NA_INICIAL = /\s*<!-- só na página inicial -->[\s\S]*?<!-- \/só na página inicial -->/g
 const barraDoTopo = readFileSync(join(__dirname, 'barra.html'), 'utf8')
 const BARRA_DA_INICIAL = barraDoTopo.replace(/\s*<!-- \/?só na página inicial -->/g, '')
@@ -103,11 +103,36 @@ function linkDoStatus (language, values) {
   return abasDasPaginas(language, values, 'api')
 }
 
+// Os textos do painel "Teste de carga" marcam comando e endereço entre crases, como as descrições do OpenAPI.
+function comCodigo (texto) {
+  return texto.replace(/`([^`]+)`/g, '<code>$1</code>')
+}
+
+// O painel "Teste de carga" e o aviso do 429 no Resultado dependem de onde o ServeRest roda, decidido aqui como o
+// link do status: no ServeRest online eles convidam a rodar na máquina (lá /status não existe e o endereço vai
+// só como texto); rodando nela, levam à página de status.
+function valoresDaCarga (language, values) {
+  const local = aplicacaoExecutandoLocalmente()
+  const linkDoStatus = (texto, classe = '') => `<a${classe} href="/status?lang=${language}" target="_blank" rel="noopener">${texto}<span aria-hidden="true"> ↗</span><span class="sr-only"> ${values['lab.link.new_tab']}</span></a>`
+  if (local) {
+    return {
+      'load.notice': `<b>${values['lab.load.local_strong']}</b> ${values['lab.load.local_text']}`,
+      'load.status_where': `<p>${linkDoStatus(values['lab.load.status_open'])}</p>`,
+      'load.hit': `<span>${values['lab.load.hit_local_text']}</span>${linkDoStatus(values['lab.load.hit_local_action'], ' class="btn btn-primary"')}`
+    }
+  }
+  return {
+    'load.notice': `<b>${values['lab.load.online_strong']}</b> ${values['lab.load.online_text']}`,
+    'load.status_where': `<p>${values['lab.load.status_where']}</p>`,
+    'load.hit': `<span><b>${values['lab.load.hit_online_strong']}</b> ${values['lab.load.hit_online_text']}</span><button class="btn btn-primary" type="button" id="carga-hit-open" aria-haspopup="dialog" aria-controls="carga-dlg">${values['lab.load.hit_online_action']}</button>`
+  }
+}
+
 function pageValues (language, translations) {
   const values = Object.keys(translations)
     .filter(key => key.startsWith('lab.'))
-    .reduce((output, key) => ({ ...output, [key]: escapeHtml(translations[key]) }), {})
-  return { ...values, ...flagValues(language, translations), ...headValues(language), ...inlineScripts, 'topbar.status': linkDoStatus(language, values), lang: language, texts: textsJson(translations) }
+    .reduce((output, key) => ({ ...output, [key]: /^lab\.load\./.test(key) ? comCodigo(escapeHtml(translations[key])) : escapeHtml(translations[key]) }), {})
+  return { ...values, ...valoresDaCarga(language, values), ...flagValues(language, translations), ...headValues(language), ...inlineScripts, 'topbar.status': linkDoStatus(language, values), lang: language, texts: textsJson(translations) }
 }
 
 const valuesByLanguage = {

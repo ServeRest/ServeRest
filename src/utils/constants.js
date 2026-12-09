@@ -24,7 +24,7 @@ module.exports = {
   USER_NOT_FOUND: 'Usuário não encontrado',
   CART_NOT_FOUND: 'Carrinho não encontrado',
   PRODUCT_NOT_FOUND: 'Produto não encontrado',
-  LOAD_TEST_DETECTED: 'Foi detectado comportamento equivalente a teste de carga, não execute teste de carga nesse ambiente. Leia a documentação: https://github.com/ServeRest/ServeRest#teste-de-carga',
+  LOAD_TEST_DETECTED: 'Este IP passou de 300 requisições em 30 segundos. Teste de carga no ServeRest online atrapalha o estudo de outras pessoas: rode o ServeRest na sua máquina com npx serverest, sem limite, e acompanhe o servidor em http://localhost:3000/status. Aguarde o tempo do header Retry-After. Leia a documentação: https://github.com/ServeRest/ServeRest#teste-de-carga',
   DOWNLOAD_LIMIT_EXCEEDED: 'Limite de dados baixados da API atingido: cada cliente pode baixar até 250 MiB por hora no ServeRest online. Aguarde o tempo indicado no header Retry-After e tente de novo. Leia a documentação: https://github.com/ServeRest/ServeRest#limites-do-serverest-online',
   SERVER_BUSY: 'O ServeRest online está recebendo requisições demais, somando todos os clientes. Aguarde o tempo indicado no header Retry-After e tente de novo. Leia a documentação: https://github.com/ServeRest/ServeRest#limites-do-serverest-online'
 }

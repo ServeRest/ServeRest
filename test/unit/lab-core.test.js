@@ -498,7 +498,7 @@ describe('Página do lab: funções puras', () => {
           {
             status: '429',
             description: ptBr['components.responses.LimiteDeRequisicoes.description'],
-            example: { message: 'Foi detectado comportamento equivalente a teste de carga, não execute teste de carga nesse ambiente. Leia a documentação: https://github.com/ServeRest/ServeRest#teste-de-carga' }
+            example: { message: 'Este IP passou de 300 requisições em 30 segundos. Teste de carga no ServeRest online atrapalha o estudo de outras pessoas: rode o ServeRest na sua máquina com npx serverest, sem limite, e acompanhe o servidor em http://localhost:3000/status. Aguarde o tempo do header Retry-After. Leia a documentação: https://github.com/ServeRest/ServeRest#teste-de-carga' }
           }
         ])
       })

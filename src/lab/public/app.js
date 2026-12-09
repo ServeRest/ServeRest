@@ -543,7 +543,8 @@
     heart: [['path', { d: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z', 'stroke-width': '1.7', 'stroke-linejoin': 'round' }]],
     // Os dos caminhos do guia, como em guia.js (ICONS); o traço vem do CSS (.guide-icon).
     learn: [['path', { d: 'M4 8h12l-3-3M20 16H8l3 3' }]],
-    tour: [['circle', { cx: '12', cy: '12', r: '8' }], ['path', { d: 'M15 9l-2 5-4 1 2-5z' }]]
+    tour: [['circle', { cx: '12', cy: '12', r: '8' }], ['path', { d: 'M15 9l-2 5-4 1 2-5z' }]],
+    load: [['path', { d: 'M3.3 17.25a9 9 0 1 1 17.4 0M12 15.3 16.5 9' }], ['circle', { cx: '12', cy: '15.9', r: '1.2' }]]
   }
 
   // Os ícones de 24 px, só com traço.
@@ -644,7 +645,7 @@
   }
 
   // O cartão do guia no Resultado vazio, com a cara das boas-vindas dele e os dois caminhos: um clique já
-  // começa o caminho. Aparece enquanto este navegador nunca abriu o guia (por qualquer caminho) nem disse "Não,
+  // começa o caminho. O terceiro, do teste de carga, abre o painel da página e não tem contagem de passos. Aparece enquanto este navegador nunca abriu o guia (por qualquer caminho) nem disse "Não,
   // obrigado". Os textos e a contagem de passos são os do guia: cada passo tem um título lab.guide.<caminho>.
   // *_title, e um teste confere que a contagem bate com os passos de guia.js.
   function guideCard () {
@@ -660,7 +661,10 @@
         el('h3', { class: 'gw-title', id: 'guide-card-title', text: t('lab.guide.welcome_title') }),
         el('p', { class: 'gw-lead', text: t('lab.guide.welcome_lead') + ' ' + t('lab.guide.welcome_pick') })),
       el('div', { class: 'gw-body' },
-        el('div', { class: 'gw-paths' }, path('learn', 'lab.guide.learn.name'), path('tour', 'lab.guide.tour.name')),
+        el('div', { class: 'gw-paths' }, path('learn', 'lab.guide.learn.name'), path('tour', 'lab.guide.tour.name'),
+          el('button', { type: 'button', class: 'gw-path', 'data-path': 'load', 'aria-haspopup': 'dialog', onclick: event => openLoadPanel(event.currentTarget) },
+            el('span', { class: 'guide-icon' }, drawIcon('load', '20')), el('strong', { text: t('lab.guide.load.name') }),
+            el('span', { class: 'gw-steps' }, el('b', { 'aria-hidden': 'true', text: '→' })))),
         el('div', { class: 'gw-foot' }, el('button', { type: 'button', class: 'gw-no', text: t('lab.guide.card_no'), onclick: dismissGuideCard }))))
   }
 
@@ -681,12 +685,100 @@
     else $('version').hidden = true
     updateLanguageLinks()
     $('guide-open').addEventListener('click', () => openGuide(null))
-    window.ServeRestBarra.iniciar({
+    $('carga-open').addEventListener('click', event => openLoadPanel(event.currentTarget))
+    barra = window.ServeRestBarra.iniciar({
       t,
       announce,
       ultimoFoco: () => lastFocus,
       antesDeMover: () => closeRelease(false)
     })
+  }
+
+  /* ---------- Teste de carga ---------- */
+
+  // Os links do rodapé do painel. Cada um passa por core.safeHref.
+  const LOAD_URLS = {
+    readme: ABOUT_URLS.load,
+    k6: 'https://grafana.com/docs/k6/latest/',
+    limits: 'https://github.com/ServeRest/ServeRest#limites-do-serverest-online'
+  }
+  let barra = null
+  let loadOpener = null
+
+  // Um <dialog> nativo: o resto da página fica inert, Esc fecha. Quem abriu é quem estava com o foco (o guia
+  // devolve o foco a "Como usar" antes de pedir o painel); sem foco, como no Safari ao clicar num botão, o botão
+  // clicado. Aberto pelo menu "Mais opções" do telefone, o menu fecha antes.
+  function openLoadPanel (trigger) {
+    const dialog = $('carga-dlg')
+    if (dialog.open) return
+    const active = document.activeElement
+    loadOpener = active && active !== document.body ? active : trigger
+    if (barra) barra.closeMenu(false)
+    dialog.showModal()
+    dialog.scrollTop = 0
+  }
+
+  // O foco volta para quem abriu; se ele sumiu (o item dentro do menu fechado do telefone), vai ao botão que o
+  // guarda, como em placeBarItems.
+  function returnLoadFocus () {
+    const shown = node => !!node && node.isConnected && node.getClientRects().length > 0
+    const target = [loadOpener, $('more-btn')].find(shown)
+    loadOpener = null
+    if (target) target.focus({ preventScroll: true })
+  }
+
+  // A região de anúncios da página fica inert com o painel aberto: o painel tem a dele.
+  let loadSayTimer = null
+  function sayInLoad (message) {
+    const region = $('carga-live')
+    region.textContent = ''
+    clearTimeout(loadSayTimer)
+    loadSayTimer = setTimeout(() => { region.textContent = message }, 30)
+  }
+
+  // Copia sem os comentários do script k6, que só explicam a página; as linhas não ficam com espaço no fim.
+  function copyLoadCode (button) {
+    const pre = $(button.getAttribute('data-copy'))
+    const copy = pre.cloneNode(true)
+    copy.querySelectorAll('.carga-c').forEach(node => node.remove())
+    copyText(copy.textContent.replace(/[ \t]+$/gm, ''), ok => {
+      if (ok) {
+        flashCopied(button)
+        sayInLoad(t('lab.load.copied'))
+      } else {
+        selectContents(pre)
+        sayInLoad(fillText('lab.load.copy_failed', { ctrl: ctrlName() }))
+      }
+    })
+  }
+
+  function setupLoadPanel () {
+    const dialog = $('carga-dlg')
+    $('carga-close').addEventListener('click', () => dialog.close())
+    dialog.addEventListener('close', returnLoadFocus)
+    // O clique no fundo chega ao próprio dialog, fora da caixa dele.
+    dialog.addEventListener('click', event => {
+      if (event.target !== dialog) return
+      const box = dialog.getBoundingClientRect()
+      const inside = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom
+      if (!inside) dialog.close()
+    })
+    const tabs = Array.from(dialog.querySelectorAll('[data-cmd]'))
+    tabs.forEach(tab => tab.addEventListener('click', () => {
+      tabs.forEach(other => other.setAttribute('aria-pressed', String(other === tab)))
+      $('carga-run').textContent = tab.getAttribute('data-cmd')
+    }))
+    dialog.querySelectorAll('.carga-copy').forEach(button => button.addEventListener('click', () => copyLoadCode(button)))
+    $('carga-links').append(...[['readme', 'lab.load.link_readme'], ['k6', 'lab.load.link_k6'], ['limits', 'lab.load.link_limits']]
+      .map(([name, key]) => el('li', null, externalLink(LOAD_URLS[name], t(key)))))
+    // Só no ServeRest online o aviso do 429 tem o botão; rodando local, ele leva à página de status.
+    if ($('carga-hit-open')) $('carga-hit-open').addEventListener('click', event => openLoadPanel(event.currentTarget))
+  }
+
+  // O aviso do 429 fica sob o cabeçalho do Resultado só com o veredito de um 429 à vista, inclusive vindo do
+  // Histórico; até o veredito não aparece (D29).
+  function paintLoadHit (record, pending) {
+    $('carga-hit').hidden = !record || pending || !!record.error || record.status !== 429
   }
 
   /* ---------- Documento OpenAPI ---------- */
@@ -2911,6 +3003,7 @@
     $('result-edit').hidden = !hasRecord
     $('result-empty').hidden = hasRecord
     $('shown').hidden = !hasRecord
+    if (!hasRecord) paintLoadHit(null)
     $('flow').hidden = !hasRecord
     // As abas aparecem com um envio, e cada painel só quando a aba dele está escolhida.
     $('result-tabs').hidden = !hasRecord
@@ -3171,6 +3264,7 @@
     if (pending) afterTransitions(real, () => { if (status.classList.contains('is-pending')) real.replaceChildren() })
     if (pending) status.setAttribute('aria-hidden', 'true')
     else status.removeAttribute('aria-hidden')
+    paintLoadHit(record, pending)
   }
 
   // Passado 1 s sem resposta: o Resultado mostra este envio (método e path, com o lugar do status guardado),
@@ -5569,6 +5663,7 @@
     restoreSession()
     setupLanguageHandoff()
     setupTopbar()
+    setupLoadPanel()
     paintNotice()
     paintFeedbackBand()
     visitFeedback()
