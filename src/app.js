@@ -59,6 +59,13 @@ if (!aplicacaoExecutandoLocalmente()) {
   ddTrace.use('express')
 }
 
+const currentUrl = urlDoAmbiente()
+const serverestUrl = urlDoServerest()
+const ambienteIndexavel = currentUrl === serverestUrl
+// Fora da produção nenhuma resposta deve ser indexada (ver robotsTxt em src/lab/buscadores.js). Vem antes do
+// filtro de IP, que responde direto pelo tratamento de erro.
+app.use(semIndexacaoForaDaProducao(ambienteIndexavel))
+
 /* istanbul ignore if */
 if (process.env.BLOCKED_IPS) {
   app.use(ipfilter(process.env.BLOCKED_IPS.split(','), {
@@ -82,11 +89,6 @@ if (paginaDeStatus) {
   app.use(paginaDeStatus.coletor.middleware)
   paginaDeStatus.coletor.iniciar()
 }
-const currentUrl = urlDoAmbiente()
-const serverestUrl = urlDoServerest()
-const ambienteIndexavel = currentUrl === serverestUrl
-// Fora da produção nenhuma resposta deve ser indexada (ver robotsTxt em src/lab/buscadores.js).
-app.use(semIndexacaoForaDaProducao(ambienteIndexavel))
 // A API devolve e-mails e senhas da sandbox, e o Googlebot já pediu o /usuarios. Vem antes de tudo para
 // valer também nos erros do body e no 429; a página inicial e os assets do Swagger seguem indexáveis.
 app.use([...ROTAS_DA_API, '/swagger.json'], (req, res, next) => {
