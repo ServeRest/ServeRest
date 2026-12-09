@@ -156,11 +156,14 @@ Para aprofundar sobre como funciona os testes de mutação, leia o meu texto '[T
 
 ### 💥 Teste de infra
 
-[![Go Reference](https://pkg.go.dev/badge/github.com/gruntwork-io/terratest.svg)](https://pkg.go.dev/github.com/gruntwork-io/terratest)
+O teste de infra constrói as duas imagens de produção e confere o container rodando:
 
-É utilizado o [Terratest](https://terratest.gruntwork.io/) para realizar teste de infraestrutura, validando comportamento da imagem docker durante sua execução.
+| Imagem | O que é conferido |
+|---|---|
+| Docker Hub (`Dockerfile`) | ajuda da linha de comando, `/version` igual ao `package.json` e gravação na base de dados |
+| serverest.dev (`Dockerfile.gcloud`) | `/version`, usuário 10001 sem root, `node` sem processo do `npm`, gravação na base mas não no código e memória parada abaixo de 60% dos 256 MiB do Cloud Run |
 
-Para rodar o teste de infra e validar o `docker build` de produção, execute o comando `make test-infra`.
+Para rodar o teste de infra, execute o comando `make test-infra`. Ele usa o Docker da sua máquina e o Node.js, com as dependências instaladas por `npm ci`.
 
 > Para saber mais sobre teste de infraestrutura recomendo o texto [What Is Infrastructure Testing And Why Is It Needed](https://www.softwaretestinghelp.com/infrastructure-testing-tutorial/).
 
