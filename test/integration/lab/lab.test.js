@@ -57,6 +57,16 @@ describe('/ GET (página inicial)', () => {
     expect(frances.text).to.include(`<title>${ptBr['lab.page.title']}</title>`)
   })
 
+  it('tem um único h1, no idioma de lang e diferente do título, e a aba local segue com o nome da página', async () => {
+    for (const [lang, textos] of [['pt-BR', ptBr], ['en', en], ['es', es]]) {
+      const { text } = await request.get('/').query({ lang }).expect(200)
+      expect(text.match(/<h1[ >]/g), lang).to.have.length(1)
+      expect(text, lang).to.include(`<h1 class="sr-only">${escaparHtml(textos['lab.page.h1'])}</h1>`)
+      expect(textos['lab.page.h1'], lang).to.not.equal(textos['lab.page.title'])
+      expect(textos['lab.page.h1'], lang).to.not.equal(textos['lab.page.heading'])
+    }
+  })
+
   it('descreve a página para os buscadores, em uma ou duas frases de até 160 caracteres, nos três idiomas', async () => {
     for (const [lang, textos] of [['pt-BR', ptBr], ['en', en], ['es', es]]) {
       const { text } = await request.get('/').query({ lang }).expect(200)
