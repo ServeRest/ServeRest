@@ -1,13 +1,15 @@
 const chai = require('chai')
 const { faker } = require('@faker-js/faker')
 
+const utils = require('../utils')
+
 const rotaUsuarios = '/usuarios'
 
 describe(rotaUsuarios + ' PUT', () => {
   it('Cadastro com sucesso', async () => {
     const { body } = await request.put(rotaUsuarios + '/a').send({
       nome: faker.person.firstName() + ' ' + faker.person.lastName(),
-      email: faker.internet.email(),
+      email: utils.emailAleatorio(),
       password: faker.internet.password(),
       administrador: `${faker.helpers.arrayElement([true, false])}`
     }).expect(201)
@@ -18,7 +20,7 @@ describe(rotaUsuarios + ' PUT', () => {
   it('Email já utilizado', async () => {
     const usuario = {
       nome: faker.person.firstName() + ' ' + faker.person.lastName(),
-      email: faker.internet.email(),
+      email: utils.emailAleatorio(),
       password: faker.internet.password(),
       administrador: `${faker.helpers.arrayElement([true, false])}`
     }
@@ -44,7 +46,7 @@ describe(rotaUsuarios + ' PUT', () => {
   it('Registro alterado', async () => {
     const usuario = {
       nome: faker.person.firstName() + ' ' + faker.person.lastName(),
-      email: faker.internet.email(),
+      email: utils.emailAleatorio(),
       password: faker.internet.password(),
       administrador: `${faker.helpers.arrayElement([true, false])}`
     }

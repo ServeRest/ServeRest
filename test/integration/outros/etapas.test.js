@@ -308,7 +308,7 @@ describe('Etapas da requisição', () => {
     it('/usuarios POST passa por schema e rules sem regras detalhadas - @skipE2E', async () => {
       const resposta = await request.post('/usuarios').send({
         nome: faker.person.fullName(),
-        email: faker.internet.email(),
+        email: utils.emailAleatorio(),
         password: faker.internet.password(),
         administrador: 'true'
       }).expect(201)
