@@ -9,6 +9,12 @@ const { faker } = require('@faker-js/faker')
 const SOBRA_NO_ESTOQUE = 10
 const precoAleatorio = () => faker.number.int({ min: 1, max: 1000000000 })
 const quantidadeAleatoria = () => faker.number.int({ min: SOBRA_NO_ESTOQUE + 1, max: 1000 })
+// O faker repete e-mail: com uns 600 cadastros por execução, cerca de 2% das execuções sorteavam um já usado e o
+// POST /usuarios respondia 400. O sufixo (instante da execução e contador) torna cada e-mail único, também no
+// staging, onde a base guarda os cadastros de execuções anteriores.
+const INICIO_DA_EXECUCAO = Date.now().toString(36)
+let cadastros = 0
+const emailAleatorio = () => faker.internet.email().replace('@', `.${INICIO_DA_EXECUCAO}${++cadastros}@`)
 
 async function cadastrarCarrinho ({
   idProduto,
@@ -52,7 +58,7 @@ async function cadastrarProduto ({
 
 async function cadastrarUsuario ({
   nome = faker.person.firstName() + ' ' + faker.person.lastName(),
-  email = faker.internet.email(),
+  email = emailAleatorio(),
   password = faker.internet.password(),
   administrador = `${faker.helpers.arrayElement([true, false])}`
 } = {}, cliente = request) {
@@ -109,6 +115,7 @@ module.exports = {
   cadastrarProduto,
   cadastrarUsuario,
   dadosProduto,
+  emailAleatorio,
   login,
   precoAleatorio,
   quantidadeAleatoria,

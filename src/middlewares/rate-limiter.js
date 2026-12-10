@@ -163,3 +163,5 @@ module.exports.criarLimitador = criarLimitador
 module.exports.criarOrcamentoDeBytes = criarOrcamentoDeBytes
 module.exports.criarRateLimiter = criarRateLimiter
 module.exports.BYTES_POR_HORA = BYTES_POR_HORA
+// A mensagem do 429 cita os números deste limite; um teste confere que os dois andam juntos.
+module.exports.limitePorIp = limitePorIp

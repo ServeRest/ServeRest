@@ -189,6 +189,8 @@ Evolução: versões futuras apenas adicionam entradas, como uma etapa `write` d
 
 > O não seguimento vai acarretar em prejuízo para o projeto open source e gratuito e irá impactar o estudo de outras pessoas.
 
+A página inicial tem o botão "Teste de carga", na barra do topo, com o passo a passo: rodar o ServeRest na sua máquina, abrir a página de status e mandar carga com um script k6 de exemplo. Quem passa do limite no ServeRest online recebe um 429 que aponta para esse mesmo caminho.
+
 ### Acesso ao status
 
 Com o ServeRest rodando na sua máquina, a página <http://localhost:3000/status> mostra, a cada segundo, como ele reage ao seu teste. Cada gráfico tem um "O que observar" explicando como lê-lo.
