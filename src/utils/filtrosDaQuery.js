@@ -10,7 +10,11 @@ const estaEmBranco = require('./estaEmBranco')
 // O valor em branco de um campo numérico vira 0, como sempre virou, e é esse 0 que o schema valida (?preco=
 // responde que preco deve ser positivo). Depois da validação ele sai da busca, como o branco dos campos de
 // texto; por isso os campos que chegaram em branco ficam anotados na requisição.
+//
+// No express 5 o req.query é um getter sem setter, que refaz o parse a cada leitura: gravar nele não tem efeito.
+// Por isso a lista troca a query, só nesta requisição, por uma cópia gravável, que a validação e o controller leem.
 const converterFiltrosNumericos = campos => (req, res, next) => {
+  Object.defineProperty(req, 'query', { value: { ...req.query }, writable: true, enumerable: true, configurable: true })
   req.filtrosEmBranco = Object.fromEntries(campos.filter(campo => estaEmBranco(req.query[campo])).map(campo => [campo, true]))
   for (const campo of campos) {
     // Só texto vira número: Number num objeto da query (?preco[toString]=x) lança erro e respondia 500.
