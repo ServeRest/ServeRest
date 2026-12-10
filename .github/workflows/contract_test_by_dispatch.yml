@@ -1,8 +1,19 @@
 name: Contract Test Triggered by Consumer
 
+# Verifica um contrato publicado pelo consumidor contra a versão da API em produção.
+# repository_dispatch: chamado pelo webhook do Pactflow, sempre com o workflow do trunk.
+# workflow_dispatch: o mesmo à mão, para reverificar sem esperar uma release.
 on:
   repository_dispatch:
     types: [pact-changed]
+  workflow_dispatch:
+    inputs:
+      pact_url:
+        description: URL do contrato no Pactflow
+        required: true
+      provider_sha:
+        description: Commit da API marcado production no Pactflow
+        required: true
 
 jobs:
   test-contract:
@@ -20,10 +31,14 @@ jobs:
         PACT_BROKER_TOKEN: op://CI-CD/pactflow/PACT_BROKER_TOKEN
     - uses: actions/checkout@v7
       with:
-        ref: ${{ github.event.client_payload.providerProductionSha }}
+        ref: ${{ github.event.client_payload.providerProductionSha || inputs.provider_sha }}
+    # O checkout por commit deixa o HEAD solto, e a verificação usa o nome do ramo como marca da versão
+    # no Pactflow, recusando marca vazia. O commit de produção vem do trunk.
+    - name: Name the checked out branch
+      run: git checkout -B trunk
     - run: docker compose build test-contract
     - name: Run contract test
       run: make test-contract
       env:
-        PACT_URL: ${{ github.event.client_payload.pactUrl }}
+        PACT_URL: ${{ github.event.client_payload.pactUrl || inputs.pact_url }}
         PACT_BROKER_TOKEN: ${{ env.PACT_BROKER_TOKEN }}
