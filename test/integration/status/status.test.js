@@ -94,24 +94,31 @@ soLocal('/status/dados GET', () => {
   })
 
   it('conta as requisições da API e deixa de fora as da própria página - @skipE2E', async () => {
-    coletor.amostrar()
-    await request.get('/usuarios').expect(200)
-    await request.get('/rota-que-nao-existe').expect(405)
-    await request.get('/index.html').expect(301)
-    await request.get('/status/dados').expect(200)
-    await request.get('/status').expect(200)
-    coletor.amostrar()
-    const ponto = ultimoPonto((await request.get('/status/dados').expect(200)).body)
-    // As duas amostras ficam a milissegundos uma da outra: as taxas saem altas, mas na proporção das requisições.
-    expect(ponto.duracao).to.be.above(0)
-    expect(ponto.s5xx).to.equal(0)
-    for (const faixa of ['s2xx', 's3xx', 's4xx']) expect(ponto[faixa] * 3, faixa).to.be.closeTo(ponto.rps, 0.05)
-    expect(ponto.bytes).to.be.above(0)
-    expect(ponto.usuarios).to.be.a('number')
-    expect(ponto.produtos).to.be.a('number')
-    expect(ponto.carrinhos).to.be.a('number')
-    for (const campo of ['cpu', 'elu', 'atrasoMedio', 'atrasoMaximo', 'rss', 'heap', 'gcMs', 'gcPausas', 'load1', 'load5', 'load15']) {
-      expect(ponto[campo], campo).to.be.a('number').and.at.least(0)
+    // O timer de 1 s do app pode amostrar entre as requisições e a amostra abaixo, que sairia vazia e com
+    // duração zero. Parado, só as duas amostras do teste delimitam o intervalo.
+    coletor.parar()
+    try {
+      coletor.amostrar()
+      await request.get('/usuarios').expect(200)
+      await request.get('/rota-que-nao-existe').expect(405)
+      await request.get('/index.html').expect(301)
+      await request.get('/status/dados').expect(200)
+      await request.get('/status').expect(200)
+      coletor.amostrar()
+      const ponto = ultimoPonto((await request.get('/status/dados').expect(200)).body)
+      // As duas amostras ficam a milissegundos uma da outra: as taxas saem altas, mas na proporção das requisições.
+      expect(ponto.duracao).to.be.above(0)
+      expect(ponto.s5xx).to.equal(0)
+      for (const faixa of ['s2xx', 's3xx', 's4xx']) expect(ponto[faixa] * 3, faixa).to.be.closeTo(ponto.rps, 0.05)
+      expect(ponto.bytes).to.be.above(0)
+      expect(ponto.usuarios).to.be.a('number')
+      expect(ponto.produtos).to.be.a('number')
+      expect(ponto.carrinhos).to.be.a('number')
+      for (const campo of ['cpu', 'elu', 'atrasoMedio', 'atrasoMaximo', 'rss', 'heap', 'gcMs', 'gcPausas', 'load1', 'load5', 'load15']) {
+        expect(ponto[campo], campo).to.be.a('number').and.at.least(0)
+      }
+    } finally {
+      coletor.iniciar()
     }
   })
 })
