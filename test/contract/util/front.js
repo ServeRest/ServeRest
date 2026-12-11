@@ -1,8 +1,9 @@
 'use strict'
 
 // Estados e token do contrato do consumidor Front (repositório ServeRest/front). Os nomes dos estados
-// precisam ser idênticos aos de __tests__/contract/serverest-provider.test.js naquele repositório.
+// precisam ser idênticos aos de src/api/cliente.pact.test.ts naquele repositório.
 
+const carrinhosService = require('../../../src/services/carrinhos-service')
 const produtosService = require('../../../src/services/produtos-service')
 const usuariosService = require('../../../src/services/usuarios-service')
 
@@ -25,6 +26,36 @@ async function excluirUsuarioPorEmail (email) {
   if (usuario) await usuariosService.deleteById(usuario._id)
 }
 
+// O contrato cria e conclui carrinhos do admin; sem limpar, um carrinho que sobrou de uma interação impediria
+// excluir o produto do contrato ou criar outro carrinho na seguinte.
+async function excluirCarrinhosDoAdmin () {
+  const carrinhos = await carrinhosService.getAll({ idUsuario: ADMIN_DA_SEMENTE._id })
+  for (const { _id } of carrinhos) await carrinhosService.deleteById(_id)
+}
+
+async function excluirCarrinhosComProduto (idProduto) {
+  let carrinho
+  while ((carrinho = await carrinhosService.existeCarrinhoComProduto(idProduto))) {
+    await carrinhosService.deleteById(carrinho._id)
+  }
+}
+
+// Recria com o id fixo. O createOrUpdateById não serve aqui: no upsert do nedb, o documento novo ganha um _id
+// aleatório, e o contrato chama o produto e o usuário por esse id.
+async function garantirProdutoDoContrato () {
+  await garantirAdminDaSemente()
+  await excluirCarrinhosComProduto('produtoPactFront')
+  await excluirProdutoPorNome('Produto do Front')
+  await produtosService.deleteById('produtoPactFront')
+  await produtosService.criarProduto({
+    _id: 'produtoPactFront',
+    nome: 'Produto do Front',
+    preco: 100,
+    descricao: 'Produto do contrato do front',
+    quantidade: 10
+  })
+}
+
 async function excluirProdutoPorNome (nome) {
   const produto = await produtosService.existeProduto({ nome })
   if (produto) await produtosService.deleteById(produto._id)
@@ -38,20 +69,28 @@ const stateHandlers = {
   },
   'existe um usuário não administrador com o id usuarioPactFront': async () => {
     await garantirAdminDaSemente()
-    await usuariosService.createOrUpdateById('usuarioPactFront', {
+    await excluirUsuarioPorEmail('usuario.pact.front@qa.com')
+    await usuariosService.createUser({
+      _id: 'usuarioPactFront',
       nome: 'Usuário do contrato do front',
       email: 'usuario.pact.front@qa.com',
       password: 'teste',
       administrador: 'false'
     })
   },
-  'existe um produto chamado Produto do Front com o id produtoPactFront': async () => {
-    await garantirAdminDaSemente()
-    await produtosService.createOrUpdateById('produtoPactFront', {
-      nome: 'Produto do Front',
-      preco: 100,
-      descricao: 'Produto do contrato do front',
-      quantidade: 10
+  'existe um produto chamado Produto do Front com o id produtoPactFront': garantirProdutoDoContrato,
+  'o administrador da semente não tem carrinho e existe o produto produtoPactFront': async () => {
+    await garantirProdutoDoContrato()
+    await excluirCarrinhosDoAdmin()
+  },
+  'o administrador da semente tem um carrinho com 2 unidades do produto produtoPactFront': async () => {
+    await garantirProdutoDoContrato()
+    await excluirCarrinhosDoAdmin()
+    await carrinhosService.criarCarrinho({
+      produtos: [{ idProduto: 'produtoPactFront', quantidade: 2, precoUnitario: 100 }],
+      precoTotal: 200,
+      quantidadeTotal: 2,
+      idUsuario: ADMIN_DA_SEMENTE._id
     })
   },
   'não existem os produtos Mouse do Front e Teclado do Front': async () => {
