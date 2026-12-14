@@ -321,7 +321,8 @@ describe('Arquivos grandes do Swagger UI pré-comprimidos no build', () => {
     pastas = pastasDeTeste()
   })
   const servidor = servidorLocal(() => appDoSwaggerUi(pastas))
-  const tipos = { '.js': /^application\/javascript; charset=utf-8$/i, '.css': /^text\/css; charset=utf-8$/i }
+  // O express 5 usa o mime-types 3, que dá ao .js o text/javascript da RFC 9239 no lugar do application/javascript.
+  const tipos = { '.js': /^text\/javascript; charset=utf-8$/i, '.css': /^text\/css; charset=utf-8$/i }
   const arquivos = ARQUIVOS_GRANDES.map(arquivo => ['/' + arquivo, tipos[arquivo.slice(arquivo.lastIndexOf('.'))]])
   const original = caminho => readFileSync(join(pastas.origem, caminho))
   const comprimido = caminho => readFileSync(join(pastas.destino, caminho))
@@ -453,7 +454,7 @@ describe('servirPrecomprimidos sem todos os arquivos do build', () => {
     unlinkSync(join(pastas.destino, 'swagger-ui.css.br'))
     const res = await supertest(app).get('/swagger-ui.css').set('Accept-Encoding', 'br').expect(200)
     expect(res.headers).to.not.have.property('content-encoding')
-    expect(res.headers['content-type']).to.equal('text/css; charset=UTF-8')
+    expect(res.headers['content-type']).to.equal('text/css; charset=utf-8')
     expect(res.text).to.equal(readFileSync(join(pastas.origem, 'swagger-ui.css'), 'utf8'))
   })
 
@@ -469,7 +470,7 @@ describe('servirPrecomprimidos sem todos os arquivos do build', () => {
     writeFileSync(pastas.destino, '')
     const res = await supertest(app).get('/swagger-ui.css').set('Accept-Encoding', 'br').expect(200)
     expect(res.headers).to.not.have.property('content-encoding')
-    expect(res.headers['content-type']).to.equal('text/css; charset=UTF-8')
+    expect(res.headers['content-type']).to.equal('text/css; charset=utf-8')
     expect(res.text).to.equal(readFileSync(join(pastas.origem, 'swagger-ui.css'), 'utf8'))
     expect(erros).to.equal(0)
   })

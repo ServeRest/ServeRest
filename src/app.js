@@ -1,7 +1,5 @@
 'use strict'
 
-require('express-async-errors')
-
 const cors = require('cors')
 const express = require('express')
 const morgan = require('morgan')
@@ -25,6 +23,7 @@ const moesifMiddleware = require('./middlewares/moesif-monitor-middleware')
 const { version } = require('../package.json')
 const swaggerDocument = require('../docs/swagger.json')
 const rateLimiter = require('./middlewares/rate-limiter')
+const recusarEncodingsNovos = require('./middlewares/encodings-do-corpo')
 const { iniciar, etapa } = require('./utils/etapas')
 const { ROTAS_DA_API } = require('./utils/rotas-da-api')
 const { fetchLatestRelease, isNewerVersion } = require('./utils/github-release')
@@ -52,6 +51,9 @@ function idiomaDaRequisicao (req) {
 }
 
 const app = express()
+// O express 5 lê a query com o parser "simple", em que ?nome[$ne]=x chega como a chave literal nome[$ne] e passa
+// pela validação. Com o "extended", do express 4, ela chega como objeto e o schema responde 400, como sempre.
+app.set('query parser', 'extended')
 
 /* istanbul ignore next */
 if (!aplicacaoExecutandoLocalmente()) {
@@ -97,7 +99,13 @@ app.use([...ROTAS_DA_API, '/swagger.json'], (req, res, next) => {
 })
 app.use(ROTAS_DA_API, iniciar)
 const parsersDoBody = express.Router()
-parsersDoBody.use(express.json(), express.urlencoded({ extended: false }))
+// No express 5 o req.body fica undefined quando nenhum parser lê o corpo (sem corpo ou com outro Content-Type). O
+// schema não valida o que não existe e o controller quebraria com 500; o {} do express 4 mantém o 400 de campo obrigatório.
+const corpoVazioPorPadrao = (req, res, next) => {
+  req.body ??= {}
+  next()
+}
+parsersDoBody.use(recusarEncodingsNovos, express.json(), express.urlencoded({ extended: false }), corpoVazioPorPadrao)
 app.use(etapa('body', parsersDoBody))
 app.use(timeout())
 // O Retry-After do 429 diz quanto esperar; sem ele aqui, um front em outra origem não consegue lê-lo.
