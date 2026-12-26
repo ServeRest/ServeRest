@@ -1,4 +1,5 @@
 const chai = require('chai')
+const jwt = require('jsonwebtoken')
 
 const rotaLogin = '/login'
 const utils = require('../utils')
@@ -15,6 +16,19 @@ describe(rotaLogin + ' POST', () => {
       message: 'Login realizado com sucesso',
       authorization: 'Bearer ' + body.authorization.split(' ')[1]
     })
+  })
+
+  it('Token do login carrega apenas o _id do usuário (sub)', async () => {
+    const { email, password, _id } = await utils.cadastrarUsuario({ administrador: 'false' })
+    const { body } = await request.post(rotaLogin).send({
+      email,
+      password
+    }).expect(200)
+
+    const token = jwt.decode(String(body.authorization).split(' ')[1])
+    chai.assert.equal(token.sub, _id)
+    chai.assert.isUndefined(token.email)
+    chai.assert.isUndefined(token.password)
   })
 
   it('Email e/ou senha inválidos', async () => {

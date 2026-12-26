@@ -14,7 +14,7 @@ exports.checkAdm = etapa('auth', async (req, res, next) => {
     return res.status(401).send({ message: constant.INVALID_TOKEN })
   }
   const tokenDecodificado = authService.verifyToken(req.headers.authorization)
-  if (!await usuariosService.usuarioEhAdministrador(tokenDecodificado)) {
+  if (!await usuariosService.usuarioEhAdministrador(tokenDecodificado.sub)) {
     res.locals.etapas.detalhar({ reason: 'not_admin' })
     return res.status(403).send({ message: constant.REQUIRED_ADMIN })
   }
@@ -38,8 +38,8 @@ async function motivoDoTokenInvalido ({ authorization }) {
 
   const tokenDecodificado = authService.verifyToken(authorization)
   if (tokenDecodificado instanceof TokenExpiredError) return 'token_expired'
-  if (tokenDecodificado.email === undefined) return 'token_invalid'
+  if (tokenDecodificado.sub === undefined) return 'token_invalid'
 
-  const usuario = await usuariosService.existeUsuario({ email: tokenDecodificado.email, password: tokenDecodificado.password })
+  const usuario = await usuariosService.existeUsuario({ _id: tokenDecodificado.sub })
   if (!usuario) return 'user_not_found'
 }

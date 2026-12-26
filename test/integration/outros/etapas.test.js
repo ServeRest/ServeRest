@@ -238,9 +238,9 @@ describe('Etapas da requisição', () => {
     ]
 
     it('Token expirado - @skipE2E', async () => {
-      const { email, password } = await utils.cadastrarUsuario()
+      const { _id } = await utils.cadastrarUsuario()
       sandbox.stub(conf, 'tokenTimeout').value(-10)
-      const tokenExpirado = authService.createToken({ email, password })
+      const tokenExpirado = authService.createToken(_id)
 
       const resposta = await request.post('/carrinhos').set('authorization', `Bearer ${tokenExpirado}`).send({}).expect(401)
 
@@ -259,10 +259,10 @@ describe('Etapas da requisição', () => {
       chai.assert.deepEqual(lerEtapas(resposta), etapasComFalhaNaAutenticacao('bad_format'))
     })
 
-    it('Token assinado corretamente sem email - @skipE2E', async () => {
-      const tokenSemEmail = authService.createToken({ password: 'teste' })
+    it('Token assinado corretamente sem sub - @skipE2E', async () => {
+      const tokenSemSub = authService.createToken()
 
-      const resposta = await request.post('/carrinhos').set('authorization', `Bearer ${tokenSemEmail}`).send({}).expect(401)
+      const resposta = await request.post('/carrinhos').set('authorization', `Bearer ${tokenSemSub}`).send({}).expect(401)
 
       chai.assert.deepEqual(lerEtapas(resposta), etapasComFalhaNaAutenticacao('token_invalid'))
     })

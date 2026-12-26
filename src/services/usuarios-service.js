@@ -33,8 +33,9 @@ exports.existeUsuario = async pesquisa => {
   return datastore.findOne(pesquisa)
 }
 
-exports.usuarioEhAdministrador = async ({ email, password }) => {
-  const resultado = await datastore.findOne({ email, password })
+exports.usuarioEhAdministrador = async id => {
+  const resultado = await exports.getOne(id)
+  if (!resultado) return false
   return JSON.parse(resultado.administrador)
 }
 

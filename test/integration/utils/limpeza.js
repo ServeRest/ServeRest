@@ -49,11 +49,11 @@ function registrarCadastros (alvo) {
   return alvo
 }
 
-// O token do ServeRest leva o email e a senha do login.
+// O token do ServeRest leva apenas o _id do usuário (campo sub).
 function decodificarToken (authorization) {
   try {
-    const { email, password } = jwt.decode(String(authorization).split(' ').pop())
-    return { email, password }
+    const { sub } = jwt.decode(String(authorization).split(' ').pop())
+    return { _id: sub }
   } catch {
     return {}
   }
@@ -73,9 +73,13 @@ const exclusao = {
   carrinhos: async ({ authorization }) => {
     const resposta = await cliente.del('/carrinhos/cancelar-compra').set('authorization', authorization)
     if (resposta.status !== 401) return resposta
-    const { email, password } = decodificarToken(authorization)
-    const login = await utils.login(email, password, cliente).catch(erro => {
-      throw new Error(`o token do dono foi recusado (401) e o login de ${email} falhou (${erro.message}); ` +
+    const { _id } = decodificarToken(authorization)
+    if (!_id) return resposta
+    const consulta = await cliente.get(`/usuarios/${_id}`)
+    if (consulta.status !== 200) return resposta
+    const { email, password } = consulta.body
+    const login = await utils.login(email, password, cliente).catch(() => {
+      throw new Error(`o token do dono foi recusado (401) e o login do usuário ${_id} falhou; ` +
         'a senha pode ter sido trocada por um PUT /usuarios no teste')
     })
     return cliente.del('/carrinhos/cancelar-compra').set('authorization', login.authorization)
@@ -85,7 +89,7 @@ const exclusao = {
 }
 
 const descrever = ({ tipo, _id, authorization }) =>
-  `${tipo} ${_id}${authorization ? ` (dono ${decodificarToken(authorization).email})` : ''}`
+  `${tipo} ${_id}${authorization ? ` (dono ${decodificarToken(authorization)._id})` : ''}`
 
 // Devolve o motivo da falha, ou nada quando o registro não existe mais. Um 200 com "Nenhum registro excluído"
 // ou "Não foi encontrado carrinho" quer dizer que um teste já o apagou.

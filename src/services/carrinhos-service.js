@@ -115,7 +115,7 @@ exports.reabasteceEstoque = async produtos => {
 }
 
 const idUsuario = async (authorization) => {
-  const { email, password } = authService.verifyToken(authorization)
-  const { _id } = await usuariosService.getDadosDoUsuario({ email, password })
-  return _id
+  const tokenDecodificado = authService.verifyToken(authorization)
+  const usuario = await usuariosService.getOne(tokenDecodificado.sub)
+  return usuario?._id
 }
