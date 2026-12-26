@@ -19,7 +19,7 @@ env:
   URL_PRODUCTION: https://serverest.dev
   # Testes passando, no mínimo, no E2E do staging e da revisão nova: a contagem exata da suíte, para que um teste
   # não suma sem ninguém ver. Quem remove teste baixa este número de propósito; quem adiciona deve subir.
-  E2E_MIN_PASSING: 352
+  E2E_MIN_PASSING: 353
   # Datadog variables
   DD_SERVICE: serverest
   DD_SITE: datadoghq.eu

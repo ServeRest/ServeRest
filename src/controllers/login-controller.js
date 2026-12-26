@@ -11,7 +11,7 @@ exports.post = async (req, res) => {
     return res.status(401).send({ message: constant.LOGIN_FAIL })
   }
 
-  const token = authService.createToken(req.body)
+  const token = authService.createToken(userExists._id)
   /* istanbul ignore next */
   const authorization = conf.semBearer ? token : `Bearer ${token}`
   return res.status(200).send({ message: constant.LOGIN_SUCCESS, authorization })
